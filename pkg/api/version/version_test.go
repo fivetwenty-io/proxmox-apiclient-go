@@ -37,7 +37,7 @@ func optsFromServerURL(u string) pveclient.Options {
 	}
 }
 
-func TestVersionGet_DecodesTypedResponse(t *testing.T) {
+func TestVersionGet_DecodesTypedResponse(t *testing.T) { //nolint:funlen // mock server handlers check encode errors inline
 	t.Parallel()
 
 	mux := http.NewServeMux()
@@ -48,7 +48,7 @@ func TestVersionGet_DecodesTypedResponse(t *testing.T) {
 			return
 		}
 
-		_ = json.NewEncoder(respWriter).Encode(map[string]any{
+		err := json.NewEncoder(respWriter).Encode(map[string]any{
 			"data": map[string]any{
 				"release": "9.0",
 				"repoid":  "deadbeef",
@@ -57,6 +57,9 @@ func TestVersionGet_DecodesTypedResponse(t *testing.T) {
 			},
 			"success": 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	})
 
 	srv := httptest.NewServer(mux)
@@ -104,7 +107,7 @@ func TestVersionGet_OmittedOptionalIsNil(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api2/json/version", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		err := json.NewEncoder(w).Encode(map[string]any{
 			"data": map[string]any{
 				"release": "9.1",
 				"repoid":  "cafef00d",
@@ -112,6 +115,9 @@ func TestVersionGet_OmittedOptionalIsNil(t *testing.T) {
 			},
 			"success": 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	})
 
 	srv := httptest.NewServer(mux)

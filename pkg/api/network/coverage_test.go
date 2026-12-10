@@ -18,10 +18,14 @@ func TestCovBridgeExistsNonListData(t *testing.T) {
 	// Server returns scalar "data" instead of array.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+		err := json.NewEncoder(w).Encode(map[string]interface{}{
 			keyData:    "unexpected-scalar",
 			keySuccess: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -84,10 +88,14 @@ func TestCovDeleteBridgeNotExistsNoOp(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		// Return empty list — bridge does not exist.
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+		err := json.NewEncoder(w).Encode(map[string]interface{}{
 			keyData:    []interface{}{},
 			keySuccess: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -116,10 +124,14 @@ func TestCovDeleteBridgeDeleteError(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+		err := json.NewEncoder(w).Encode(map[string]interface{}{
 			keyData:    []interface{}{map[string]interface{}{keyIface: "vmbr5"}},
 			keySuccess: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	})
 
 	// DELETE returns 500.
@@ -147,7 +159,7 @@ func TestCovDeleteBridgeDeleteError(t *testing.T) {
 
 // ---------- EnsureBridge: nil params uses defaults ----------
 
-func TestCovEnsureBridgeNilParamsDefaults(t *testing.T) {
+func TestCovEnsureBridgeNilParamsDefaults(t *testing.T) { //nolint:funlen // mock server handlers check encode errors inline
 	t.Parallel()
 
 	var gotType, gotIface string
@@ -159,10 +171,14 @@ func TestCovEnsureBridgeNilParamsDefaults(t *testing.T) {
 		switch r.Method {
 		case http.MethodGet:
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+			err := json.NewEncoder(w).Encode(map[string]interface{}{
 				keyData:    []interface{}{},
 				keySuccess: 1,
 			})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		case http.MethodPost:
 			// PVE params arrive as application/x-www-form-urlencoded.
 			err := r.ParseForm()
@@ -176,10 +192,14 @@ func TestCovEnsureBridgeNilParamsDefaults(t *testing.T) {
 			gotIface = r.FormValue("iface")
 
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+			err = json.NewEncoder(w).Encode(map[string]interface{}{
 				keyData:    map[string]interface{}{"ok": true},
 				keySuccess: 1,
 			})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		default:
 			http.Error(w, "method", http.StatusMethodNotAllowed)
 		}
@@ -218,12 +238,16 @@ func TestCovEnsureBridgeAlreadyExists(t *testing.T) {
 		switch r.Method {
 		case http.MethodGet:
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+			err := json.NewEncoder(w).Encode(map[string]interface{}{
 				keyData: []interface{}{
 					map[string]interface{}{keyIface: "vmbr0"},
 				},
 				keySuccess: 1,
 			})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		case http.MethodPost:
 			postCalled = true
 
@@ -260,10 +284,14 @@ func TestCovEnsureBridgePostError(t *testing.T) {
 		switch r.Method {
 		case http.MethodGet:
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+			err := json.NewEncoder(w).Encode(map[string]interface{}{
 				keyData:    []interface{}{},
 				keySuccess: 1,
 			})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		case http.MethodPost:
 			http.Error(w, "internal error", http.StatusInternalServerError)
 		default:

@@ -74,7 +74,11 @@ func TestCovCreateVolumeStringResponse(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{covKeyData: wantVolID, covKeySuccess: 1})
+
+		err := json.NewEncoder(w).Encode(map[string]interface{}{covKeyData: wantVolID, covKeySuccess: 1})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -108,10 +112,14 @@ func TestCovCreateVolumeMapResponse(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+
+		err := json.NewEncoder(w).Encode(map[string]interface{}{
 			covKeyData:    map[string]interface{}{"volid": wantVolID},
 			covKeySuccess: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -141,7 +149,11 @@ func TestCovCreateVolumeCorrectPath(t *testing.T) {
 		gotPath = r.URL.Path
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{covKeyData: "local:vm-300-disk-0", covKeySuccess: 1})
+
+		err := json.NewEncoder(w).Encode(map[string]interface{}{covKeyData: "local:vm-300-disk-0", covKeySuccess: 1})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 

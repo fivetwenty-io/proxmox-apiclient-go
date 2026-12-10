@@ -35,7 +35,7 @@ func optsFromServerURL(u string) pveclient.Options {
 	return pveclient.Options{Host: host, Port: port, Protocol: "http", APIToken: "user@pam!tok=sec"}
 }
 
-func TestQemuDiskAttachDetachResize(t *testing.T) {
+func TestQemuDiskAttachDetachResize(t *testing.T) { //nolint:funlen // mock server handlers check encode errors inline
 	t.Parallel()
 	// Fake PVE API server
 	mux := http.NewServeMux()
@@ -43,13 +43,19 @@ func TestQemuDiskAttachDetachResize(t *testing.T) {
 	// GET config returns existing scsi0
 	mux.HandleFunc("/api2/json/nodes/testnode/qemu/123/config", func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodGet {
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"scsi0": "local-lvm:vm-123-disk-0"}, keySuccess: 1})
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"scsi0": "local-lvm:vm-123-disk-0"}, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 			return
 		}
 		// PUT attach or delete
 		if request.Method == http.MethodPut {
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 			return
 		}
@@ -65,7 +71,10 @@ func TestQemuDiskAttachDetachResize(t *testing.T) {
 			return
 		}
 
-		_ = json.NewEncoder(writer).Encode(map[string]any{keyData: "UPID:test:1", keySuccess: 1})
+		err := json.NewEncoder(writer).Encode(map[string]any{keyData: "UPID:test:1", keySuccess: 1})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	})
 
 	srv := httptest.NewServer(mux)
@@ -148,7 +157,10 @@ func setupDetachClearsUnusedSlotServer(t *testing.T, volid string) (*[]string, *
 				data[k] = v
 			}
 
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: data, keySuccess: 1})
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: data, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 		case http.MethodPut:
 			_ = request.ParseForm()
@@ -160,7 +172,10 @@ func setupDetachClearsUnusedSlotServer(t *testing.T, volid string) (*[]string, *
 				stateMap[diskUnused] = volid
 			}
 
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 		default:
 			http.Error(writer, "method", http.StatusMethodNotAllowed)
@@ -227,7 +242,10 @@ func TestDetachDiskUnusedSlotIdempotent(t *testing.T) {
 				data[k] = v
 			}
 
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: data, keySuccess: 1})
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: data, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 		case http.MethodPut:
 			_ = request.ParseForm()
@@ -235,7 +253,10 @@ func TestDetachDiskUnusedSlotIdempotent(t *testing.T) {
 			deleteCalls = append(deleteCalls, deletes)
 			delete(state, deletes)
 
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 		default:
 			http.Error(writer, "method", http.StatusMethodNotAllowed)

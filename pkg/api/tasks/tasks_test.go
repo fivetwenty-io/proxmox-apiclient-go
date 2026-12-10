@@ -90,7 +90,7 @@ func taskStatusHandler(path string, runningCount int, exitStatus string) http.Ha
 		}
 
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(map[string]any{taskDataKey: data, taskSuccessKey: 1})
+		_ = json.NewEncoder(writer).Encode(map[string]any{taskDataKey: data, taskSuccessKey: 1}) //nolint:errchkjson // mock server; body type is known-safe
 	}
 }
 
@@ -117,7 +117,10 @@ func TestWaitTaskSuccess(t *testing.T) {
 			data = map[string]any{taskStatusKey: taskStoppedVal, taskExitKey: "OK"}
 		}
 
-		_ = json.NewEncoder(writer).Encode(map[string]any{taskDataKey: data, taskSuccessKey: 1})
+		err := json.NewEncoder(writer).Encode(map[string]any{taskDataKey: data, taskSuccessKey: 1})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -580,10 +583,14 @@ func TestGetStatus_Running(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+
+		err := json.NewEncoder(w).Encode(map[string]any{
 			taskDataKey:    map[string]any{taskStatusKey: taskRunningVal, "progress": 0.42},
 			taskSuccessKey: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 
 	svc := tasks.New(newTestClient(t, srv))
@@ -626,10 +633,14 @@ func TestGetStatus_Stopped(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+
+		err := json.NewEncoder(w).Encode(map[string]any{
 			taskDataKey:    map[string]any{taskStatusKey: taskStoppedVal, taskExitKey: "OK"},
 			taskSuccessKey: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 
 	svc := tasks.New(newTestClient(t, srv))
@@ -668,10 +679,14 @@ func TestGetStatus_FailedTask(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+
+		err := json.NewEncoder(w).Encode(map[string]any{
 			taskDataKey:    map[string]any{taskStatusKey: taskStoppedVal, taskExitKey: "FAILED"},
 			taskSuccessKey: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 
 	svc := tasks.New(newTestClient(t, srv))
@@ -706,11 +721,15 @@ func TestGetStatus_ZeroProgressWhenAbsent(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
+
 		// No "progress" key — PVE omits it when not applicable.
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		err := json.NewEncoder(w).Encode(map[string]any{
 			taskDataKey:    map[string]any{taskStatusKey: taskRunningVal},
 			taskSuccessKey: 1,
 		})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 
 	svc := tasks.New(newTestClient(t, srv))

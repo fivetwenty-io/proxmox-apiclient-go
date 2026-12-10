@@ -514,7 +514,11 @@ func TestNewFromResponse(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(respWriter http.ResponseWriter, _ *http.Request) {
 		respWriter.Header().Set("Content-Type", "application/x-ndjson")
-		_ = json.NewEncoder(respWriter).Encode(map[string]int{"resp": 1})
+
+		err := json.NewEncoder(respWriter).Encode(map[string]int{"resp": 1})
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 

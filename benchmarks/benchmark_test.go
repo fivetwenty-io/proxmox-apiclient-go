@@ -34,7 +34,7 @@ func createMockServer() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api2/json/access/ticket":
-			_ = json.NewEncoder(writer).Encode(map[string]interface{}{
+			_ = json.NewEncoder(writer).Encode(map[string]interface{}{ //nolint:errchkjson // mock server; body type is known-safe
 				benchKeyData: map[string]interface{}{
 					"ticket":              "PVE:test@pve:1234567890::abcdef",
 					"CSRFPreventionToken": "1234567890:abcdef",
@@ -46,7 +46,7 @@ func createMockServer() *httptest.Server {
 				{benchKeyNode: "pve2", benchKeyStatus: benchStatusOnline, benchKeyCPU: 0.25},
 				{benchKeyNode: "pve3", benchKeyStatus: benchStatusOnline, benchKeyCPU: 0.10},
 			}
-			_ = json.NewEncoder(writer).Encode(map[string]interface{}{benchKeyData: nodes})
+			_ = json.NewEncoder(writer).Encode(map[string]interface{}{benchKeyData: nodes}) //nolint:errchkjson // mock server; body type is known-safe
 		case "/api2/json/cluster/resources":
 			resources := make([]map[string]interface{}, 100)
 			for i := range 100 {
@@ -60,9 +60,9 @@ func createMockServer() *httptest.Server {
 				}
 			}
 
-			_ = json.NewEncoder(writer).Encode(map[string]interface{}{benchKeyData: resources})
+			_ = json.NewEncoder(writer).Encode(map[string]interface{}{benchKeyData: resources}) //nolint:errchkjson // mock server; body type is known-safe
 		default:
-			_ = json.NewEncoder(writer).Encode(map[string]interface{}{benchKeyData: "ok"})
+			_ = json.NewEncoder(writer).Encode(map[string]interface{}{benchKeyData: "ok"}) //nolint:errchkjson // mock server; body type is known-safe
 		}
 	}))
 }
@@ -440,7 +440,10 @@ func BenchmarkLargePayload(b *testing.B) {
 			}
 		}
 
-		_ = json.NewEncoder(writer).Encode(map[string]interface{}{"data": data})
+		err := json.NewEncoder(writer).Encode(map[string]interface{}{"data": data})
+		if err != nil {
+			b.Errorf("encode response: %v", err)
+		}
 	}))
 	defer server.Close()
 

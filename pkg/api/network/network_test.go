@@ -20,7 +20,7 @@ const (
 	keyIface   = "iface"
 )
 
-func TestBridgeExistsAndEnsure(t *testing.T) {
+func TestBridgeExistsAndEnsure(t *testing.T) { //nolint:funlen // mock server handlers check encode errors inline
 	t.Parallel()
 
 	ensured := false
@@ -28,13 +28,20 @@ func TestBridgeExistsAndEnsure(t *testing.T) {
 	mux.HandleFunc("/api2/json/nodes/n1/network", func(writer http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: []any{
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: []any{
 				map[string]any{keyIface: "lo"},
 				map[string]any{keyIface: "vmbr0"},
 			}, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		case http.MethodPost:
 			ensured = true
-			_ = json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+
+			err := json.NewEncoder(writer).Encode(map[string]any{keyData: map[string]any{"ok": true}, keySuccess: 1})
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		default:
 			http.Error(writer, "method", http.StatusMethodNotAllowed)
 		}

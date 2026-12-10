@@ -46,7 +46,10 @@ func newMockPVEServer(t *testing.T) *httptest.Server {
 
 		respWriter.Header().Set("Content-Type", "application/json")
 
-		_ = json.NewEncoder(respWriter).Encode(resp)
+		err := json.NewEncoder(respWriter).Encode(resp)
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 
 	return srv
@@ -181,7 +184,7 @@ func TestTicketAuthenticator_RefreshNoRace(t *testing.T) {
 
 // TestTicketAuthenticator_LogoutConcurrent verifies Logout is race-free when
 // called while other goroutines read headers.
-func TestTicketAuthenticator_LogoutConcurrent(t *testing.T) {
+func TestTicketAuthenticator_LogoutConcurrent(t *testing.T) { //nolint:funlen // mock server handlers check encode errors inline
 	t.Parallel()
 
 	// Logout hits DELETE /access/ticket; extend the server handler to accept it.
@@ -195,7 +198,11 @@ func TestTicketAuthenticator_LogoutConcurrent(t *testing.T) {
 			resp.Success = 1
 
 			respWriter.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(respWriter).Encode(resp)
+
+			err := json.NewEncoder(respWriter).Encode(resp)
+			if err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 
 		case req.Method == http.MethodDelete && req.URL.Path == "/api2/json/access/ticket":
 			_, _ = io.WriteString(respWriter, `{"data":null,"success":1}`)

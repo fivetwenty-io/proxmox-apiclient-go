@@ -331,7 +331,11 @@ func newUploadCaptureServer(t *testing.T, wantUPID string) (*httptest.Server, *u
 		respWriter.WriteHeader(http.StatusOK)
 
 		resp := map[string]interface{}{"data": wantUPID}
-		_ = json.NewEncoder(respWriter).Encode(resp)
+
+		err = json.NewEncoder(respWriter).Encode(resp)
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 
 	return srv, captured
@@ -398,7 +402,11 @@ func TestUploadUPIDFromMap(t *testing.T) {
 		respWriter.WriteHeader(http.StatusOK)
 
 		resp := map[string]interface{}{"data": map[string]interface{}{"upid": wantUPID}}
-		_ = json.NewEncoder(respWriter).Encode(resp)
+
+		err = json.NewEncoder(respWriter).Encode(resp)
+		if err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
