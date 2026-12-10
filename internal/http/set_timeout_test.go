@@ -190,6 +190,17 @@ const timeoutCaseWrapper = "wrapper"
 // switch to.
 const attemptTestShortTimeout = 40 * time.Millisecond
 
+// attemptTestReachTimeout is the timeout for a test that must see a request
+// reach the server before the timeout cuts it off, and then counts the
+// requests the server saw. http.Client.Timeout starts at client.Do and covers
+// dialing, the forced re-login, and queueing for the handler, so a timeout as
+// short as attemptTestShortTimeout can expire under CPU load before the
+// handler runs and make the count come up one short. This margin is
+// deliberately generous. It costs only wall time, because the request is
+// still cut off by it, and it stays far below the one-hour timeout a defect
+// would leave in place.
+const attemptTestReachTimeout = 500 * time.Millisecond
+
 // timeoutWrapCases returns the two transport arrangements the timeout tests
 // run against: the client's own transport, and one behind a WrapTransport
 // wrapper.
@@ -344,7 +355,7 @@ func TestSetTimeout_InFlightAttemptKeepsItsShortTimeout(t *testing.T) {
 
 			client := newClientForServerURL(t, attempts.url, func(o *Options) {
 				o.APIToken = testAPITokenShort
-				o.Timeout = 150 * time.Millisecond
+				o.Timeout = attemptTestReachTimeout
 				o.WrapTransport = wrap
 			})
 			client.SetMaxRetries(0)
@@ -472,7 +483,7 @@ func TestSetTimeout_RetryAdoptsNewTimeout(t *testing.T) {
 
 			awaitReached(t, entered, result)
 
-			client.SetTimeout(attemptTestShortTimeout)
+			client.SetTimeout(attemptTestReachTimeout)
 			closeProceed()
 
 			requireClientTimeout(t, awaitResult(t, result))
@@ -528,7 +539,7 @@ func TestSetTimeout_ResendAfterReloginAdoptsNewTimeout(t *testing.T) {
 
 			awaitReached(t, entered, result)
 
-			client.SetTimeout(attemptTestShortTimeout)
+			client.SetTimeout(attemptTestReachTimeout)
 			closeProceed()
 
 			requireClientTimeout(t, awaitResult(t, result))
