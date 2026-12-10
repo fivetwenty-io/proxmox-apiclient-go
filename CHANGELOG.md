@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.14.1] — 2026-12-10
+
+### Changed
+
+- The Go requirement moved to 1.27.5 to pick up the security fixes in `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart`, and `net/http`, which the SDK relies on to send requests and decode replies.
+- `github.com/coder/websocket` moved to 1.8.16. The new release sends a close frame when a close reason is too long or a close code is invalid, and it no longer reads the response body when a dial fails after a 101 response.
+- `golang.org/x/term` moved to 0.49.0, and `golang.org/x/sys` moved to 0.51.0.
+- golangci-lint in CI moved to v2.16.0. The new release reports an unchecked error from encoding a JSON reply, so the test servers now check that error.
+
+### Fixed
+
+- Three `SetTimeout` tests in `internal/http` failed now and then under CPU load, because their timeouts could run out before a request reached the test server. They now allow enough time for the request to arrive, and they assert the same things as before.
+
 ## [v3.14.0] — 2026-11-25
 
 ### Security
