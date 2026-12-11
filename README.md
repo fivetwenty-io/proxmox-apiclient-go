@@ -1,6 +1,6 @@
 # proxmox-apiclient-go
 
-A typed Go client for the Proxmox VE 9.x REST API.
+A typed Go client for the REST APIs of Proxmox VE 9.x, Proxmox Backup Server, and Proxmox Datacenter Manager.
 
 ## Installation
 
