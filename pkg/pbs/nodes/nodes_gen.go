@@ -298,9 +298,9 @@ func (s *service) GetNodes(ctx context.Context, node string) error {
 type ListAccessLogParams struct {
 	// After Only the entries logged after this position, the head cursor of an earlier page.
 	After *string `json:"after,omitempty"`
-	// AuthId Only requests of this user or API token. A user also matches its own API tokens.
+	// AuthId Only requests whose user or API token contains this text, ignoring case, so a user also matches its own API tokens.
 	AuthId *string `json:"auth-id,omitempty"`
-	// AuthIdExact Whether the auth-id only matches itself, so a user does not match its API tokens, and `-` matches requests without any.
+	// AuthIdExact Whether the auth-id only matches itself as a whole, so a user does not match its API tokens, and `-` matches requests without any.
 	AuthIdExact *bool `json:"auth-id-exact,omitempty"`
 	// Client IP (IPv4 or IPv6) address.
 	Client *string `json:"client,omitempty"`
@@ -390,9 +390,9 @@ func (s *service) ListAccessLog(ctx context.Context, node string, params *ListAc
 
 // ListAccessLogStatsParams is the request payload for ListAccessLogStats.
 type ListAccessLogStatsParams struct {
-	// AuthId Only requests of this user or API token. A user also matches its own API tokens.
+	// AuthId Only requests whose user or API token contains this text, ignoring case, so a user also matches its own API tokens.
 	AuthId *string `json:"auth-id,omitempty"`
-	// AuthIdExact Whether the auth-id only matches itself, so a user does not match its API tokens, and `-` matches requests without any.
+	// AuthIdExact Whether the auth-id only matches itself as a whole, so a user does not match its API tokens, and `-` matches requests without any.
 	AuthIdExact *bool `json:"auth-id-exact,omitempty"`
 	// Bucket The length of a histogram bucket in seconds, chosen for at most 300 buckets if not set.
 	Bucket *int64 `json:"bucket,omitempty"`
