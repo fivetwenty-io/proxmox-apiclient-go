@@ -28,13 +28,16 @@ type Service interface {
 	ListCeph(ctx context.Context) error
 	// ListClusters GET /ceph/clusters
 	// List registered Ceph clusters, filtered to those the caller can audit.
-	ListClusters(ctx context.Context) (*ListClustersResponse, error)
+	ListClusters(ctx context.Context, params *ListClustersParams) (*ListClustersResponse, error)
 	// GetClusters GET /ceph/clusters/{cluster}
 	// Directory index.
 	GetClusters(ctx context.Context, cluster string) error
 	// ListClustersFlags GET /ceph/clusters/{cluster}/flags
 	// Cluster-wide Ceph flags.
 	ListClustersFlags(ctx context.Context, cluster string) (*ListClustersFlagsResponse, error)
+	// UpdateClustersFlags PUT /ceph/clusters/{cluster}/flags
+	// Set or clear global OSD flags of the cluster. Flags that are not passed keep their state. The change runs as a task on the remote that the cluster is reached through.
+	UpdateClustersFlags(ctx context.Context, cluster string, params *UpdateClustersFlagsParams) (*UpdateClustersFlagsResponse, error)
 	// ListClustersFs GET /ceph/clusters/{cluster}/fs
 	// List the cluster's CephFS file systems.
 	ListClustersFs(ctx context.Context, cluster string) (*ListClustersFsResponse, error)
@@ -50,6 +53,15 @@ type Service interface {
 	// ListClustersOsdTree GET /ceph/clusters/{cluster}/osd-tree
 	// The cluster's OSD (CRUSH) tree.
 	ListClustersOsdTree(ctx context.Context, cluster string) (*ListClustersOsdTreeResponse, error)
+	// GetClustersOsd GET /ceph/clusters/{cluster}/osd/{osdid}
+	// Directory index.
+	GetClustersOsd(ctx context.Context, cluster string, osdid string) error
+	// CreateClustersOsdIn POST /ceph/clusters/{cluster}/osd/{osdid}/in
+	// Mark an OSD in, so that Ceph places data on it again.
+	CreateClustersOsdIn(ctx context.Context, cluster string, osdid string) error
+	// CreateClustersOsdOut POST /ceph/clusters/{cluster}/osd/{osdid}/out
+	// Mark an OSD out, so that Ceph moves its data to other OSDs.
+	CreateClustersOsdOut(ctx context.Context, cluster string, osdid string) error
 	// ListClustersPools GET /ceph/clusters/{cluster}/pools
 	// List the cluster's Ceph pools.
 	ListClustersPools(ctx context.Context, cluster string) (*ListClustersPoolsResponse, error)
@@ -93,17 +105,35 @@ func (s *service) ListCeph(ctx context.Context) error {
 	return nil
 }
 
+// ListClustersParams is the request payload for ListClusters.
+type ListClustersParams struct {
+	// View View name.
+	View *string `json:"view,omitempty"`
+}
+
 // ListClustersResponse mirrors the shape returned by GET /ceph/clusters.
 // Registered Ceph clusters the caller can access.
 type ListClustersResponse []json.RawMessage
 
 // ListClusters implements Service.ListClusters. GET /ceph/clusters.
-func (s *service) ListClusters(ctx context.Context) (*ListClustersResponse, error) {
+func (s *service) ListClusters(ctx context.Context, params *ListClustersParams) (*ListClustersResponse, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("ceph.ListClusters: ctx must not be nil")
 	}
 	path := "/ceph/clusters"
 	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("ceph.ListClusters: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("ceph.ListClusters: decode params: %w", err)
+		}
+	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
 		return nil, fmt.Errorf("ceph.ListClusters: %w", err)
@@ -175,6 +205,80 @@ func (s *service) ListClustersFlags(ctx context.Context, cluster string) (*ListC
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("ceph.ListClustersFlags: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// UpdateClustersFlagsParams is the request payload for UpdateClustersFlags.
+type UpdateClustersFlagsParams struct {
+	// Noautoscale The PG autoscaler does not change the number of PGs of any pool.
+	Noautoscale *bool `json:"noautoscale,omitempty"`
+	// Nobackfill Backfilling of PGs is suspended.
+	Nobackfill *bool `json:"nobackfill,omitempty"`
+	// NodeepScrub Deep Scrubbing is disabled.
+	NodeepScrub *bool `json:"nodeep-scrub,omitempty"`
+	// Nodown OSD failure reports are being ignored, such that the monitors will not mark OSDs down.
+	Nodown *bool `json:"nodown,omitempty"`
+	// Noin OSDs that were previously marked out will not be marked back in when they start.
+	Noin *bool `json:"noin,omitempty"`
+	// Noout OSDs will not automatically be marked out after the configured interval.
+	Noout *bool `json:"noout,omitempty"`
+	// Norebalance Rebalancing of PGs is suspended.
+	Norebalance *bool `json:"norebalance,omitempty"`
+	// Norecover Recovery of PGs is suspended.
+	Norecover *bool `json:"norecover,omitempty"`
+	// Noscrub Scrubbing is disabled.
+	Noscrub *bool `json:"noscrub,omitempty"`
+	// Notieragent Cache tiering activity is suspended.
+	Notieragent *bool `json:"notieragent,omitempty"`
+	// Noup OSDs are not allowed to start.
+	Noup *bool `json:"noup,omitempty"`
+	// Pause Pauses read and writes.
+	Pause *bool `json:"pause,omitempty"`
+}
+
+// UpdateClustersFlagsResponse is the raw JSON returned by PUT /ceph/clusters/{cluster}/flags.
+// A remote UPID
+type UpdateClustersFlagsResponse = json.RawMessage
+
+// UpdateClustersFlags implements Service.UpdateClustersFlags. PUT /ceph/clusters/{cluster}/flags.
+func (s *service) UpdateClustersFlags(ctx context.Context, cluster string, params *UpdateClustersFlagsParams) (*UpdateClustersFlagsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("ceph.UpdateClustersFlags: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/ceph/clusters/%s/flags", url.PathEscape(cluster))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("ceph.UpdateClustersFlags: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("ceph.UpdateClustersFlags: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("ceph.UpdateClustersFlags: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("ceph.UpdateClustersFlags: nil response from client")
+	}
+	if resp.Data == nil {
+		out := UpdateClustersFlagsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("ceph.UpdateClustersFlags: re-marshal data: %w", err)
+	}
+	out := &UpdateClustersFlagsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("ceph.UpdateClustersFlags: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -347,6 +451,60 @@ func (s *service) ListClustersOsdTree(ctx context.Context, cluster string) (*Lis
 		return nil, fmt.Errorf("ceph.ListClustersOsdTree: unmarshal data: %w", err)
 	}
 	return out, nil
+}
+
+// GetClustersOsd implements Service.GetClustersOsd. GET /ceph/clusters/{cluster}/osd/{osdid}.
+func (s *service) GetClustersOsd(ctx context.Context, cluster string, osdid string) error {
+	if ctx == nil {
+		return fmt.Errorf("ceph.GetClustersOsd: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/ceph/clusters/%s/osd/%s", url.PathEscape(cluster), url.PathEscape(osdid))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("ceph.GetClustersOsd: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("ceph.GetClustersOsd: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// CreateClustersOsdIn implements Service.CreateClustersOsdIn. POST /ceph/clusters/{cluster}/osd/{osdid}/in.
+func (s *service) CreateClustersOsdIn(ctx context.Context, cluster string, osdid string) error {
+	if ctx == nil {
+		return fmt.Errorf("ceph.CreateClustersOsdIn: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/ceph/clusters/%s/osd/%s/in", url.PathEscape(cluster), url.PathEscape(osdid))
+	var body map[string]interface{}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("ceph.CreateClustersOsdIn: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("ceph.CreateClustersOsdIn: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// CreateClustersOsdOut implements Service.CreateClustersOsdOut. POST /ceph/clusters/{cluster}/osd/{osdid}/out.
+func (s *service) CreateClustersOsdOut(ctx context.Context, cluster string, osdid string) error {
+	if ctx == nil {
+		return fmt.Errorf("ceph.CreateClustersOsdOut: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/ceph/clusters/%s/osd/%s/out", url.PathEscape(cluster), url.PathEscape(osdid))
+	var body map[string]interface{}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("ceph.CreateClustersOsdOut: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("ceph.CreateClustersOsdOut: nil response from client")
+	}
+	_ = resp
+	return nil
 }
 
 // ListClustersPoolsResponse mirrors the shape returned by GET /ceph/clusters/{cluster}/pools.

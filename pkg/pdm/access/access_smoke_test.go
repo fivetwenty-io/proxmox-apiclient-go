@@ -300,6 +300,43 @@ func TestGenerated_Access_Methods(t *testing.T) {
 			t.Errorf("CreateOpenidLogin: expected error for nil context, got nil")
 		}
 	})
+	t.Run("UpdatePassword", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.UpdatePassword(ctx, &access.UpdatePasswordParams{Password: "sample-password", Userid: "sample-userid"})
+		if err != nil {
+			t.Fatalf("UpdatePassword: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/access/password")
+		assertParamValue(t, got.form, "password", "sample-password")
+		assertParamValue(t, got.form, "userid", "sample-userid")
+
+		var nilCtx context.Context
+		if err := svc.UpdatePassword(nilCtx, &access.UpdatePasswordParams{Password: "sample-password", Userid: "sample-userid"}); err == nil {
+			t.Errorf("UpdatePassword: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListPermissionProjection", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.ListPermissionProjection(ctx)
+		if err != nil {
+			t.Fatalf("ListPermissionProjection: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListPermissionProjection: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/access/permission-projection")
+
+		var nilCtx context.Context
+		if _, err := svc.ListPermissionProjection(nilCtx); err == nil {
+			t.Errorf("ListPermissionProjection: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListPermissions", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 

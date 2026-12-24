@@ -51,7 +51,7 @@ type Service interface {
 	// Read PBS datastore stats
 	ListRemotesDatastoreRrddata(ctx context.Context, remote string, datastore string, params *ListRemotesDatastoreRrddataParams) (*ListRemotesDatastoreRrddataResponse, error)
 	// ListRemotesDatastoreSnapshots GET /pbs/remotes/{remote}/datastore/{datastore}/snapshots
-	// List the PBS remote's datastores.
+	// List the snapshots of a PBS remote's datastore.
 	ListRemotesDatastoreSnapshots(ctx context.Context, remote string, datastore string, params *ListRemotesDatastoreSnapshotsParams) (*ListRemotesDatastoreSnapshotsResponse, error)
 	// GetRemotesNodes GET /pbs/remotes/{remote}/nodes/{node}
 	// Directory index.
@@ -62,15 +62,30 @@ type Service interface {
 	// ListRemotesNodesAptChangelog GET /pbs/remotes/{remote}/nodes/{node}/apt/changelog
 	// Retrieve the changelog of the specified package for a remote PVE node.
 	ListRemotesNodesAptChangelog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptChangelogParams) (*ListRemotesNodesAptChangelogResponse, error)
+	// ListRemotesNodesAptHistory GET /pbs/remotes/{remote}/nodes/{node}/apt/history
+	// List the APT transactions of a remote node.
+	ListRemotesNodesAptHistory(ctx context.Context, remote string, node string, params *ListRemotesNodesAptHistoryParams) (*ListRemotesNodesAptHistoryResponse, error)
+	// ListRemotesNodesAptInstalledChangelog GET /pbs/remotes/{remote}/nodes/{node}/apt/installed-changelog
+	// Get the Debian changelog of a package installed on a remote node.
+	ListRemotesNodesAptInstalledChangelog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptInstalledChangelogParams) (*ListRemotesNodesAptInstalledChangelogResponse, error)
 	// ListRemotesNodesAptRepositories GET /pbs/remotes/{remote}/nodes/{node}/apt/repositories
 	// Get configured APT repositories.
 	ListRemotesNodesAptRepositories(ctx context.Context, remote string, node string) (*ListRemotesNodesAptRepositoriesResponse, error)
+	// ListRemotesNodesAptTermlog GET /pbs/remotes/{remote}/nodes/{node}/apt/termlog
+	// Get the terminal output of an APT transaction of a remote node.
+	ListRemotesNodesAptTermlog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTermlogParams) (*ListRemotesNodesAptTermlogResponse, error)
+	// ListRemotesNodesAptTransactionChangelogs GET /pbs/remotes/{remote}/nodes/{node}/apt/transaction-changelogs
+	// Get the changelog entries for the package changes of an APT transaction of a remote node.
+	ListRemotesNodesAptTransactionChangelogs(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTransactionChangelogsParams) (*ListRemotesNodesAptTransactionChangelogsResponse, error)
 	// ListRemotesNodesAptUpdate GET /pbs/remotes/{remote}/nodes/{node}/apt/update
 	// List available APT updates for a remote PVE node.
 	ListRemotesNodesAptUpdate(ctx context.Context, remote string, node string) (*ListRemotesNodesAptUpdateResponse, error)
 	// CreateRemotesNodesAptUpdate POST /pbs/remotes/{remote}/nodes/{node}/apt/update
 	// Update the APT database of a remote PVE node.
 	CreateRemotesNodesAptUpdate(ctx context.Context, remote string, node string) (*CreateRemotesNodesAptUpdateResponse, error)
+	// ListRemotesNodesAptUpdateChangelogs GET /pbs/remotes/{remote}/nodes/{node}/apt/update-changelogs
+	// Get the changelog entries for the pending updates of a remote node.
+	ListRemotesNodesAptUpdateChangelogs(ctx context.Context, remote string, node string) (*ListRemotesNodesAptUpdateChangelogsResponse, error)
 	// ListRemotesNodesSubscription GET /pbs/remotes/{remote}/nodes/{node}/subscription
 	// Get subscription for the PBS remote
 	ListRemotesNodesSubscription(ctx context.Context, remote string, node string) (*ListRemotesNodesSubscriptionResponse, error)
@@ -80,17 +95,23 @@ type Service interface {
 	// ListRemotesNodesVncwebsocket GET /pbs/remotes/{remote}/nodes/{node}/vncwebsocket
 	// Upgraded to websocket
 	ListRemotesNodesVncwebsocket(ctx context.Context, remote string, node string, params *ListRemotesNodesVncwebsocketParams) error
+	// ListRemotesResources GET /pbs/remotes/{remote}/resources
+	// List the resources of a PBS remote, from the resource cache if it is recent enough.
+	ListRemotesResources(ctx context.Context, remote string, params *ListRemotesResourcesParams) (*ListRemotesResourcesResponse, error)
 	// ListRemotesRrddata GET /pbs/remotes/{remote}/rrddata
 	// Read PBS node stats
 	ListRemotesRrddata(ctx context.Context, remote string, params *ListRemotesRrddataParams) (*ListRemotesRrddataResponse, error)
 	// ListRemotesStatus GET /pbs/remotes/{remote}/status
 	// Get status for the PBS remote
 	ListRemotesStatus(ctx context.Context, remote string) (*ListRemotesStatusResponse, error)
+	// CreateRemotesStatus POST /pbs/remotes/{remote}/status
+	// Reboot or shut down the PBS remote. There is no task to follow.
+	CreateRemotesStatus(ctx context.Context, remote string, params *CreateRemotesStatusParams) error
 	// ListRemotesTasks GET /pbs/remotes/{remote}/tasks
-	// Get the list of tasks either for a specific node, or query all at once.
+	// Get the list of tasks.
 	ListRemotesTasks(ctx context.Context, remote string) (*ListRemotesTasksResponse, error)
 	// DeleteRemotesTasks DELETE /pbs/remotes/{remote}/tasks/{upid}
-	// Get the status of a task from a Proxmox VE instance.
+	// Stop a task on a Proxmox Backup Server instance.
 	DeleteRemotesTasks(ctx context.Context, remote string, upid string) error
 	// GetRemotesTasks GET /pbs/remotes/{remote}/tasks/{upid}
 	// Directory index.
@@ -99,7 +120,7 @@ type Service interface {
 	// Read a task log.
 	ListRemotesTasksLog(ctx context.Context, remote string, upid string, params *ListRemotesTasksLogParams) (*ListRemotesTasksLogResponse, error)
 	// ListRemotesTasksStatus GET /pbs/remotes/{remote}/tasks/{upid}/status
-	// Get the status of a task from a Proxmox VE instance.
+	// Get the status of a task from a Proxmox Backup Server instance.
 	ListRemotesTasksStatus(ctx context.Context, remote string, upid string, params *ListRemotesTasksStatusParams) (*ListRemotesTasksStatusResponse, error)
 	// CreateScan POST /pbs/scan
 	// Scans the given connection info for pbs host information.  Checks login using the provided credentials.
@@ -140,7 +161,7 @@ func (s *service) ListPbs(ctx context.Context) error {
 
 // CreateProbeTlsParams is the request payload for CreateProbeTls.
 type CreateProbeTlsParams struct {
-	// Fingerprint Fingerprint of the target remote.
+	// Fingerprint X509 certificate fingerprint (sha256).
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	// Hostname Hostname (with optional port) of the target remote
 	Hostname string `json:"hostname"`
@@ -178,7 +199,7 @@ func (s *service) CreateProbeTls(ctx context.Context, params *CreateProbeTlsPara
 
 // ListRealmsParams is the request payload for ListRealms.
 type ListRealmsParams struct {
-	// Fingerprint Fingerprint of the target remote.
+	// Fingerprint X509 certificate fingerprint (sha256).
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	// Hostname Hostname (with optional port) of the target remote
 	Hostname string `json:"hostname"`
@@ -584,12 +605,132 @@ func (s *service) ListRemotesNodesAptChangelog(ctx context.Context, remote strin
 	return out, nil
 }
 
+// ListRemotesNodesAptHistoryParams is the request payload for ListRemotesNodesAptHistory.
+type ListRemotesNodesAptHistoryParams struct {
+	// Limit List at most this many entries.
+	Limit *int64 `json:"limit,omitempty"`
+	// Package Only list entries that changed the package with this name.
+	Package *string `json:"package,omitempty"`
+	// Since Only list entries that started at or after this Unix epoch.
+	Since *int64 `json:"since,omitempty"`
+	// Until Only list entries that started at or before this Unix epoch.
+	Until *int64 `json:"until,omitempty"`
+}
+
+// ListRemotesNodesAptHistoryResponse mirrors the shape returned by GET /pbs/remotes/{remote}/nodes/{node}/apt/history.
+// The APT transactions, newest first.
+type ListRemotesNodesAptHistoryResponse []json.RawMessage
+
+// ListRemotesNodesAptHistory implements Service.ListRemotesNodesAptHistory. GET /pbs/remotes/{remote}/nodes/{node}/apt/history.
+func (s *service) ListRemotesNodesAptHistory(ctx context.Context, remote string, node string, params *ListRemotesNodesAptHistoryParams) (*ListRemotesNodesAptHistoryResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/nodes/%s/apt/history", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptHistoryResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptHistoryResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptHistory: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptInstalledChangelogParams is the request payload for ListRemotesNodesAptInstalledChangelog.
+type ListRemotesNodesAptInstalledChangelogParams struct {
+	// Name Name of the installed package.
+	Name string `json:"name"`
+	// SinceVersion Only list the entries of versions later than this one.
+	SinceVersion *string `json:"since-version,omitempty"`
+	// ToVersion Only list the entries of versions up to including this one.
+	ToVersion *string `json:"to-version,omitempty"`
+}
+
+// ListRemotesNodesAptInstalledChangelogResponse mirrors the shape returned by GET /pbs/remotes/{remote}/nodes/{node}/apt/installed-changelog.
+// The changelog entries, usually newest first.
+type ListRemotesNodesAptInstalledChangelogResponse []json.RawMessage
+
+// ListRemotesNodesAptInstalledChangelog implements Service.ListRemotesNodesAptInstalledChangelog. GET /pbs/remotes/{remote}/nodes/{node}/apt/installed-changelog.
+func (s *service) ListRemotesNodesAptInstalledChangelog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptInstalledChangelogParams) (*ListRemotesNodesAptInstalledChangelogResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/nodes/%s/apt/installed-changelog", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptInstalledChangelogResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptInstalledChangelogResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptInstalledChangelog: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // ListRemotesNodesAptRepositoriesResponse mirrors the shape returned by GET /pbs/remotes/{remote}/nodes/{node}/apt/repositories.
+// Result from parsing the APT repository files in /etc/apt/.
 type ListRemotesNodesAptRepositoriesResponse struct {
-	Digest        string            `json:"digest"`
-	Errors        []json.RawMessage `json:"errors"`
-	Files         []json.RawMessage `json:"files"`
-	Infos         []json.RawMessage `json:"infos"`
+	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	Digest string `json:"digest"`
+	// Errors List of problematic files.
+	Errors []json.RawMessage `json:"errors"`
+	// Files List of parsed repository files.
+	Files []json.RawMessage `json:"files"`
+	// Infos List of additional information/warnings about the repositories
+	Infos []json.RawMessage `json:"infos"`
+	// StandardRepos List of standard repositories and their configuration status.
 	StandardRepos []json.RawMessage `json:"standard-repos"`
 }
 
@@ -618,6 +759,116 @@ func (s *service) ListRemotesNodesAptRepositories(ctx context.Context, remote st
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("pbs.ListRemotesNodesAptRepositories: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptTermlogParams is the request payload for ListRemotesNodesAptTermlog.
+type ListRemotesNodesAptTermlogParams struct {
+	// Format Format of the terminal output of a transaction.
+	Format *string `json:"format,omitempty"`
+	// StartIndex Start index of the transaction, as listed in the APT history.
+	StartIndex *int64 `json:"start-index,omitempty"`
+	// StartTime Start time of the transaction, as listed in the APT history.
+	StartTime int64 `json:"start-time"`
+}
+
+// ListRemotesNodesAptTermlogResponse is the raw JSON returned by GET /pbs/remotes/{remote}/nodes/{node}/apt/termlog.
+// The terminal output.
+type ListRemotesNodesAptTermlogResponse = json.RawMessage
+
+// ListRemotesNodesAptTermlog implements Service.ListRemotesNodesAptTermlog. GET /pbs/remotes/{remote}/nodes/{node}/apt/termlog.
+func (s *service) ListRemotesNodesAptTermlog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTermlogParams) (*ListRemotesNodesAptTermlogResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/nodes/%s/apt/termlog", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptTermlogResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptTermlogResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTermlog: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptTransactionChangelogsParams is the request payload for ListRemotesNodesAptTransactionChangelogs.
+type ListRemotesNodesAptTransactionChangelogsParams struct {
+	// StartIndex Start index of the transaction, as listed in the APT history.
+	StartIndex *int64 `json:"start-index,omitempty"`
+	// StartTime Start time of the transaction, as listed in the APT history.
+	StartTime int64 `json:"start-time"`
+}
+
+// ListRemotesNodesAptTransactionChangelogsResponse mirrors the shape returned by GET /pbs/remotes/{remote}/nodes/{node}/apt/transaction-changelogs.
+// The changelog entries, grouped by source package.
+type ListRemotesNodesAptTransactionChangelogsResponse []json.RawMessage
+
+// ListRemotesNodesAptTransactionChangelogs implements Service.ListRemotesNodesAptTransactionChangelogs. GET /pbs/remotes/{remote}/nodes/{node}/apt/transaction-changelogs.
+func (s *service) ListRemotesNodesAptTransactionChangelogs(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTransactionChangelogsParams) (*ListRemotesNodesAptTransactionChangelogsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/nodes/%s/apt/transaction-changelogs", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptTransactionChangelogsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptTransactionChangelogsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptTransactionChangelogs: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -686,6 +937,40 @@ func (s *service) CreateRemotesNodesAptUpdate(ctx context.Context, remote string
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("pbs.CreateRemotesNodesAptUpdate: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptUpdateChangelogsResponse mirrors the shape returned by GET /pbs/remotes/{remote}/nodes/{node}/apt/update-changelogs.
+// Changelog entries for pending updates, grouped by source package.
+type ListRemotesNodesAptUpdateChangelogsResponse []json.RawMessage
+
+// ListRemotesNodesAptUpdateChangelogs implements Service.ListRemotesNodesAptUpdateChangelogs. GET /pbs/remotes/{remote}/nodes/{node}/apt/update-changelogs.
+func (s *service) ListRemotesNodesAptUpdateChangelogs(ctx context.Context, remote string, node string) (*ListRemotesNodesAptUpdateChangelogsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptUpdateChangelogs: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/nodes/%s/apt/update-changelogs", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptUpdateChangelogs: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptUpdateChangelogs: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptUpdateChangelogsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptUpdateChangelogs: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptUpdateChangelogsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesNodesAptUpdateChangelogs: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -822,6 +1107,58 @@ func (s *service) ListRemotesNodesVncwebsocket(ctx context.Context, remote strin
 	return nil
 }
 
+// ListRemotesResourcesParams is the request payload for ListRemotesResources.
+type ListRemotesResourcesParams struct {
+	// MaxAge Maximum age (in seconds) of the cached resources.
+	MaxAge *int64 `json:"max-age,omitempty"`
+}
+
+// ListRemotesResourcesResponse mirrors the shape returned by GET /pbs/remotes/{remote}/resources.
+// The node and the datastores of the PBS remote.
+type ListRemotesResourcesResponse []json.RawMessage
+
+// ListRemotesResources implements Service.ListRemotesResources. GET /pbs/remotes/{remote}/resources.
+func (s *service) ListRemotesResources(ctx context.Context, remote string, params *ListRemotesResourcesParams) (*ListRemotesResourcesResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesResources: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/resources", url.PathEscape(remote))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesResources: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pbs.ListRemotesResources: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesResources: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pbs.ListRemotesResources: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesResourcesResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesResources: re-marshal data: %w", err)
+	}
+	out := &ListRemotesResourcesResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.ListRemotesResources: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // ListRemotesRrddataParams is the request payload for ListRemotesRrddata.
 type ListRemotesRrddataParams struct {
 	// Cf RRD consolidation mode
@@ -932,6 +1269,42 @@ func (s *service) ListRemotesStatus(ctx context.Context, remote string) (*ListRe
 		return nil, fmt.Errorf("pbs.ListRemotesStatus: unmarshal data: %w", err)
 	}
 	return out, nil
+}
+
+// CreateRemotesStatusParams is the request payload for CreateRemotesStatus.
+type CreateRemotesStatusParams struct {
+	// Command Node Power command type.
+	Command string `json:"command"`
+}
+
+// CreateRemotesStatus implements Service.CreateRemotesStatus. POST /pbs/remotes/{remote}/status.
+func (s *service) CreateRemotesStatus(ctx context.Context, remote string, params *CreateRemotesStatusParams) error {
+	if ctx == nil {
+		return fmt.Errorf("pbs.CreateRemotesStatus: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pbs/remotes/%s/status", url.PathEscape(remote))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("pbs.CreateRemotesStatus: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("pbs.CreateRemotesStatus: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pbs.CreateRemotesStatus: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pbs.CreateRemotesStatus: nil response from client")
+	}
+	_ = resp
+	return nil
 }
 
 // ListRemotesTasksResponse mirrors the shape returned by GET /pbs/remotes/{remote}/tasks.
@@ -1136,7 +1509,7 @@ func (s *service) ListRemotesTasksStatus(ctx context.Context, remote string, upi
 type CreateScanParams struct {
 	// Authid Authentication ID
 	Authid string `json:"authid"`
-	// Fingerprint Fingerprint of the target remote.
+	// Fingerprint X509 certificate fingerprint (sha256).
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	// Hostname Hostname (with optional port) of the target remote
 	Hostname string `json:"hostname"`
@@ -1149,6 +1522,10 @@ type CreateScanParams struct {
 type CreateScanResponse struct {
 	// Authid Authentication ID
 	Authid string `json:"authid"`
+	// Disable Whether to disable this remote.
+	Disable *client.PVEBool `json:"disable,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Id Remote ID.
 	Id string `json:"id"`
 	// Nodes A list of cluster node addresses.

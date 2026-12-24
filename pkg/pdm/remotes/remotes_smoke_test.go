@@ -204,7 +204,7 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 	t.Run("ListRemote", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		resp, err := svc.ListRemote(ctx)
+		resp, err := svc.ListRemote(ctx, &remotes.ListRemoteParams{})
 		if err != nil {
 			t.Fatalf("ListRemote: unexpected error: %v", err)
 		}
@@ -216,7 +216,7 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 		assertRequestLine(t, got, "GET", "/api2/json/remotes/remote")
 
 		var nilCtx context.Context
-		if _, err := svc.ListRemote(nilCtx); err == nil {
+		if _, err := svc.ListRemote(nilCtx, &remotes.ListRemoteParams{}); err == nil {
 			t.Errorf("ListRemote: expected error for nil context, got nil")
 		}
 	})
@@ -308,6 +308,25 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 			t.Errorf("ListRemoteConfig: expected error for nil context, got nil")
 		}
 	})
+	t.Run("ListRemotePackageVersions", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotePackageVersions(ctx, "sample-id")
+		if err != nil {
+			t.Fatalf("ListRemotePackageVersions: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotePackageVersions: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/remotes/remote/sample-id/package-versions")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotePackageVersions(nilCtx, "sample-id"); err == nil {
+			t.Errorf("ListRemotePackageVersions: expected error for nil context, got nil")
+		}
+	})
 	t.Run("CreateRemoteProbeCertificate", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -365,6 +384,25 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 			t.Errorf("ListRemoteVersion: expected error for nil context, got nil")
 		}
 	})
+	t.Run("ListStatus", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListStatus(ctx, &remotes.ListStatusParams{})
+		if err != nil {
+			t.Fatalf("ListStatus: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListStatus: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/remotes/status")
+
+		var nilCtx context.Context
+		if _, err := svc.ListStatus(nilCtx, &remotes.ListStatusParams{}); err == nil {
+			t.Errorf("ListStatus: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListTasks", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -398,6 +436,25 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListTasksList(nilCtx, &remotes.ListTasksListParams{}); err == nil {
 			t.Errorf("ListTasksList: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListTasksMigrations", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListTasksMigrations(ctx, &remotes.ListTasksMigrationsParams{})
+		if err != nil {
+			t.Fatalf("ListTasksMigrations: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListTasksMigrations: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/remotes/tasks/migrations")
+
+		var nilCtx context.Context
+		if _, err := svc.ListTasksMigrations(nilCtx, &remotes.ListTasksMigrationsParams{}); err == nil {
+			t.Errorf("ListTasksMigrations: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateTasksRefresh", func(t *testing.T) {
@@ -476,7 +533,7 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 	t.Run("ListUpdatesSummary", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.ListUpdatesSummary(ctx)
+		resp, err := svc.ListUpdatesSummary(ctx, &remotes.ListUpdatesSummaryParams{})
 		if err != nil {
 			t.Fatalf("ListUpdatesSummary: unexpected error: %v", err)
 		}
@@ -488,7 +545,7 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 		assertRequestLine(t, got, "GET", "/api2/json/remotes/updates/summary")
 
 		var nilCtx context.Context
-		if _, err := svc.ListUpdatesSummary(nilCtx); err == nil {
+		if _, err := svc.ListUpdatesSummary(nilCtx, &remotes.ListUpdatesSummaryParams{}); err == nil {
 			t.Errorf("ListUpdatesSummary: expected error for nil context, got nil")
 		}
 	})

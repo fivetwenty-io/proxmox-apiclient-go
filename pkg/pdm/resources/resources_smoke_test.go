@@ -188,16 +188,19 @@ func TestGenerated_Resources_Methods(t *testing.T) {
 	t.Run("ListLocationInfo", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListLocationInfo(ctx, &resources.ListLocationInfoParams{})
+		resp, err := svc.ListLocationInfo(ctx, &resources.ListLocationInfoParams{})
 		if err != nil {
 			t.Fatalf("ListLocationInfo: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListLocationInfo: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/resources/location-info")
 
 		var nilCtx context.Context
-		if err := svc.ListLocationInfo(nilCtx, &resources.ListLocationInfoParams{}); err == nil {
+		if _, err := svc.ListLocationInfo(nilCtx, &resources.ListLocationInfoParams{}); err == nil {
 			t.Errorf("ListLocationInfo: expected error for nil context, got nil")
 		}
 	})

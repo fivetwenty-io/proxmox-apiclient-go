@@ -31,12 +31,12 @@ type Service interface {
 	ListFirewall(ctx context.Context) error
 	// ListFirewallStatus GET /pve/firewall/status
 	// Get firewall status of all PVE remotes.
-	ListFirewallStatus(ctx context.Context) (*ListFirewallStatusResponse, error)
+	ListFirewallStatus(ctx context.Context, params *ListFirewallStatusParams) (*ListFirewallStatusResponse, error)
 	// CreateProbeTls POST /pve/probe-tls
 	// Probe the hosts TLS certificate.  If the certificate is not trusted with the given parameters, returns the certificate information.
 	CreateProbeTls(ctx context.Context, params *CreateProbeTlsParams) error
 	// ListRealms GET /pve/realms
-	// Scans the given connection info for pve cluster information
+	// List available authentication realms of a PVE remote.
 	ListRealms(ctx context.Context, params *ListRealmsParams) (*ListRealmsResponse, error)
 	// ListRemotes GET /pve/remotes
 	// Return the list of PVE remotes
@@ -44,6 +44,24 @@ type Service interface {
 	// GetRemotes GET /pve/remotes/{remote}
 	// Directory index.
 	GetRemotes(ctx context.Context, remote string) error
+	// ListRemotesBulkAction GET /pve/remotes/{remote}/bulk-action
+	// Directory index.
+	ListRemotesBulkAction(ctx context.Context, remote string) error
+	// ListRemotesBulkActionGuest GET /pve/remotes/{remote}/bulk-action/guest
+	// Directory index.
+	ListRemotesBulkActionGuest(ctx context.Context, remote string) error
+	// CreateRemotesBulkActionGuestHibernate POST /pve/remotes/{remote}/bulk-action/guest/hibernate
+	// Hibernate virtual machines with the cluster-wide bulk suspend of Proxmox VE, which saves their memory to disk and stops them. Containers and non-running guests are skipped, and HA-managed virtual machines are refused. Requires `pve-manager 9.0.13` or newer on the remote.
+	CreateRemotesBulkActionGuestHibernate(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestHibernateParams) (*CreateRemotesBulkActionGuestHibernateResponse, error)
+	// CreateRemotesBulkActionGuestMigrate POST /pve/remotes/{remote}/bulk-action/guest/migrate
+	// Migrate guests within a Proxmox VE remote to `target` with the cluster-wide bulk migrate. Guests already on `target` are skipped, and `online` triggers a restart migration for running containers. Requires `pve-manager 9.0.13` or newer on the remote.
+	CreateRemotesBulkActionGuestMigrate(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestMigrateParams) (*CreateRemotesBulkActionGuestMigrateResponse, error)
+	// CreateRemotesBulkActionGuestShutdown POST /pve/remotes/{remote}/bulk-action/guest/shutdown
+	// Shut down guests with the cluster-wide bulk shutdown of Proxmox VE in the reverse order of their startup settings. Stopped guests and templates are skipped, and paused virtual machines are skipped unless `force-stop` is enabled (`true` by default, matching Proxmox VE). Requires `pve-manager 9.0.13` or newer on the remote.
+	CreateRemotesBulkActionGuestShutdown(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestShutdownParams) (*CreateRemotesBulkActionGuestShutdownResponse, error)
+	// CreateRemotesBulkActionGuestStart POST /pve/remotes/{remote}/bulk-action/guest/start
+	// Start guests with the cluster-wide bulk start of Proxmox VE, also those not set to start at boot, in the order of their startup settings. Templates and running guests are skipped, except paused virtual machines which are resumed, while an already running container fails its step. Requires `pve-manager 9.0.13` or newer on the remote.
+	CreateRemotesBulkActionGuestStart(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestStartParams) (*CreateRemotesBulkActionGuestStartResponse, error)
 	// ListRemotesClusterNextid GET /pve/remotes/{remote}/cluster-nextid
 	// Get the next free VMID on the (target) cluster, e.g. to prefill a migration target VMID.
 	ListRemotesClusterNextid(ctx context.Context, remote string, params *ListRemotesClusterNextidParams) (*ListRemotesClusterNextidResponse, error)
@@ -66,7 +84,7 @@ type Service interface {
 	// Get firewall status of a specific remote.
 	ListRemotesFirewallStatus(ctx context.Context, remote string) (*ListRemotesFirewallStatusResponse, error)
 	// ListRemotesLxc GET /pve/remotes/{remote}/lxc
-	// Query the remote's list of lxc containers. If no node is provided, the all nodes are queried.
+	// Query the remote's list of lxc containers. If no node is provided, all nodes are queried, leaving out offline nodes and nodes whose request fails.
 	ListRemotesLxc(ctx context.Context, remote string, params *ListRemotesLxcParams) (*ListRemotesLxcResponse, error)
 	// GetRemotesLxc GET /pve/remotes/{remote}/lxc/{vmid}
 	// Directory index.
@@ -74,6 +92,9 @@ type Service interface {
 	// ListRemotesLxcConfig GET /pve/remotes/{remote}/lxc/{vmid}/config
 	// Get the configuration of an lxc container from a remote. If a node is provided, the container must be on that node, otherwise the node is determined automatically.
 	ListRemotesLxcConfig(ctx context.Context, remote string, vmid string, params *ListRemotesLxcConfigParams) (*ListRemotesLxcConfigResponse, error)
+	// UpdateRemotesLxcConfig PUT /pve/remotes/{remote}/lxc/{vmid}/config
+	// Change allowed CPU, memory, hostname, general options, tags, or notes of a remote LXC container. Changes that a running container cannot apply stay pending until it is stopped and started again.
+	UpdateRemotesLxcConfig(ctx context.Context, remote string, vmid string, params *UpdateRemotesLxcConfigParams) error
 	// ListRemotesLxcFirewall GET /pve/remotes/{remote}/lxc/{vmid}/firewall
 	// Directory index.
 	ListRemotesLxcFirewall(ctx context.Context, remote string, vmid string) error
@@ -87,11 +108,14 @@ type Service interface {
 	// Get LXC firewall rules.
 	ListRemotesLxcFirewallRules(ctx context.Context, remote string, vmid string, params *ListRemotesLxcFirewallRulesParams) (*ListRemotesLxcFirewallRulesResponse, error)
 	// CreateRemotesLxcMigrate POST /pve/remotes/{remote}/lxc/{vmid}/migrate
-	// Perform an in-cluster migration of a VM.
+	// Perform an in-cluster migration of an lxc container.
 	CreateRemotesLxcMigrate(ctx context.Context, remote string, vmid string, params *CreateRemotesLxcMigrateParams) (*CreateRemotesLxcMigrateResponse, error)
 	// ListRemotesLxcPending GET /pve/remotes/{remote}/lxc/{vmid}/pending
 	// Get the pending configuration of a lxc container from a remote. If a node is provided, the container must be on that node, otherwise the node is determined automatically.
 	ListRemotesLxcPending(ctx context.Context, remote string, vmid string, params *ListRemotesLxcPendingParams) (*ListRemotesLxcPendingResponse, error)
+	// CreateRemotesLxcReboot POST /pve/remotes/{remote}/lxc/{vmid}/reboot
+	// Reboot a remote lxc container by shutting it down and starting it again, which applies pending changes.
+	CreateRemotesLxcReboot(ctx context.Context, remote string, vmid string, params *CreateRemotesLxcRebootParams) (*CreateRemotesLxcRebootResponse, error)
 	// CreateRemotesLxcRemoteMigrate POST /pve/remotes/{remote}/lxc/{vmid}/remote-migrate
 	// Perform a remote migration of an lxc container.
 	CreateRemotesLxcRemoteMigrate(ctx context.Context, remote string, vmid string, params *CreateRemotesLxcRemoteMigrateParams) (*CreateRemotesLxcRemoteMigrateResponse, error)
@@ -132,7 +156,7 @@ type Service interface {
 	// Upgraded to websocket
 	ListRemotesLxcVncwebsocket(ctx context.Context, remote string, vmid string, params *ListRemotesLxcVncwebsocketParams) error
 	// ListRemotesNodes GET /pve/remotes/{remote}/nodes
-	// Query the remote's version.  FIXME: Should we add an option to explicitly query the entire cluster to get a full version overview?
+	// List the nodes of a remote.
 	ListRemotesNodes(ctx context.Context, remote string) (*ListRemotesNodesResponse, error)
 	// GetRemotesNodes GET /pve/remotes/{remote}/nodes/{node}
 	// Directory index.
@@ -143,18 +167,45 @@ type Service interface {
 	// ListRemotesNodesAptChangelog GET /pve/remotes/{remote}/nodes/{node}/apt/changelog
 	// Retrieve the changelog of the specified package for a remote PVE node.
 	ListRemotesNodesAptChangelog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptChangelogParams) (*ListRemotesNodesAptChangelogResponse, error)
+	// ListRemotesNodesAptHistory GET /pve/remotes/{remote}/nodes/{node}/apt/history
+	// List the APT transactions of a remote node.
+	ListRemotesNodesAptHistory(ctx context.Context, remote string, node string, params *ListRemotesNodesAptHistoryParams) (*ListRemotesNodesAptHistoryResponse, error)
+	// ListRemotesNodesAptInstalledChangelog GET /pve/remotes/{remote}/nodes/{node}/apt/installed-changelog
+	// Get the Debian changelog of a package installed on a remote node.
+	ListRemotesNodesAptInstalledChangelog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptInstalledChangelogParams) (*ListRemotesNodesAptInstalledChangelogResponse, error)
 	// ListRemotesNodesAptRepositories GET /pve/remotes/{remote}/nodes/{node}/apt/repositories
 	// Get configured APT repositories.
 	ListRemotesNodesAptRepositories(ctx context.Context, remote string, node string) (*ListRemotesNodesAptRepositoriesResponse, error)
+	// ListRemotesNodesAptTermlog GET /pve/remotes/{remote}/nodes/{node}/apt/termlog
+	// Get the terminal output of an APT transaction of a remote node.
+	ListRemotesNodesAptTermlog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTermlogParams) (*ListRemotesNodesAptTermlogResponse, error)
+	// ListRemotesNodesAptTransactionChangelogs GET /pve/remotes/{remote}/nodes/{node}/apt/transaction-changelogs
+	// Get the changelog entries for the package changes of an APT transaction of a remote node.
+	ListRemotesNodesAptTransactionChangelogs(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTransactionChangelogsParams) (*ListRemotesNodesAptTransactionChangelogsResponse, error)
 	// ListRemotesNodesAptUpdate GET /pve/remotes/{remote}/nodes/{node}/apt/update
 	// List available APT updates for a remote PVE node.
 	ListRemotesNodesAptUpdate(ctx context.Context, remote string, node string) (*ListRemotesNodesAptUpdateResponse, error)
 	// CreateRemotesNodesAptUpdate POST /pve/remotes/{remote}/nodes/{node}/apt/update
 	// Update the APT database of a remote PVE node.
 	CreateRemotesNodesAptUpdate(ctx context.Context, remote string, node string) (*CreateRemotesNodesAptUpdateResponse, error)
+	// ListRemotesNodesAptUpdateChangelogs GET /pve/remotes/{remote}/nodes/{node}/apt/update-changelogs
+	// Get the changelog entries for the pending updates of a remote node.
+	ListRemotesNodesAptUpdateChangelogs(ctx context.Context, remote string, node string) (*ListRemotesNodesAptUpdateChangelogsResponse, error)
+	// ListRemotesNodesCapabilities GET /pve/remotes/{remote}/nodes/{node}/capabilities
+	// Directory index.
+	ListRemotesNodesCapabilities(ctx context.Context, remote string, node string) error
+	// ListRemotesNodesCapabilitiesQemu GET /pve/remotes/{remote}/nodes/{node}/capabilities/qemu
+	// Directory index.
+	ListRemotesNodesCapabilitiesQemu(ctx context.Context, remote string, node string) error
+	// ListRemotesNodesCapabilitiesQemuCpu GET /pve/remotes/{remote}/nodes/{node}/capabilities/qemu/cpu
+	// List all custom and default QEMU CPU models available on a node.
+	ListRemotesNodesCapabilitiesQemuCpu(ctx context.Context, remote string, node string, params *ListRemotesNodesCapabilitiesQemuCpuParams) (*ListRemotesNodesCapabilitiesQemuCpuResponse, error)
 	// ListRemotesNodesConfig GET /pve/remotes/{remote}/nodes/{node}/config
 	// Get config for the node.
 	ListRemotesNodesConfig(ctx context.Context, remote string, node string) (*ListRemotesNodesConfigResponse, error)
+	// UpdateRemotesNodesConfig PUT /pve/remotes/{remote}/nodes/{node}/config
+	// Change the notes of the node.
+	UpdateRemotesNodesConfig(ctx context.Context, remote string, node string, params *UpdateRemotesNodesConfigParams) error
 	// ListRemotesNodesFirewall GET /pve/remotes/{remote}/nodes/{node}/firewall
 	// Directory index.
 	ListRemotesNodesFirewall(ctx context.Context, remote string, node string) error
@@ -194,6 +245,9 @@ type Service interface {
 	// ListRemotesNodesStatus GET /pve/remotes/{remote}/nodes/{node}/status
 	// Get status for the node
 	ListRemotesNodesStatus(ctx context.Context, remote string, node string) (*ListRemotesNodesStatusResponse, error)
+	// CreateRemotesNodesStatus POST /pve/remotes/{remote}/nodes/{node}/status
+	// Reboot or shut down the node. There is no task to follow, the node runs the command shortly after answering. Proxmox VE shuts down the guests on the node first, and handles guests managed by HA according to the HA shutdown policy.
+	CreateRemotesNodesStatus(ctx context.Context, remote string, node string, params *CreateRemotesNodesStatusParams) error
 	// ListRemotesNodesStorage GET /pve/remotes/{remote}/nodes/{node}/storage
 	// Get status for all datastores
 	ListRemotesNodesStorage(ctx context.Context, remote string, node string, params *ListRemotesNodesStorageParams) (*ListRemotesNodesStorageResponse, error)
@@ -204,7 +258,7 @@ type Service interface {
 	// Read storage stats
 	ListRemotesNodesStorageRrddata(ctx context.Context, remote string, node string, storage string, params *ListRemotesNodesStorageRrddataParams) (*ListRemotesNodesStorageRrddataResponse, error)
 	// ListRemotesNodesStorageStatus GET /pve/remotes/{remote}/nodes/{node}/storage/{storage}/status
-	// Get the status of a qemu VM from a remote. If a node is provided, the VM must be on that node, otherwise the node is determined automatically.
+	// Get the status of a storage on a node of a remote.
 	ListRemotesNodesStorageStatus(ctx context.Context, remote string, node string, storage string) (*ListRemotesNodesStorageStatusResponse, error)
 	// ListRemotesNodesSubscription GET /pve/remotes/{remote}/nodes/{node}/subscription
 	// Get subscription for the node
@@ -219,7 +273,7 @@ type Service interface {
 	// Return the remote's cluster options.
 	ListRemotesOptions(ctx context.Context, remote string) (*ListRemotesOptionsResponse, error)
 	// ListRemotesQemu GET /pve/remotes/{remote}/qemu
-	// Query the remote's list of qemu VMs. If no node is provided, the all nodes are queried.
+	// Query the remote's list of qemu VMs. If no node is provided, all nodes are queried, leaving out offline nodes and nodes whose request fails.
 	ListRemotesQemu(ctx context.Context, remote string, params *ListRemotesQemuParams) (*ListRemotesQemuResponse, error)
 	// GetRemotesQemu GET /pve/remotes/{remote}/qemu/{vmid}
 	// Directory index.
@@ -227,6 +281,9 @@ type Service interface {
 	// ListRemotesQemuConfig GET /pve/remotes/{remote}/qemu/{vmid}/config
 	// Get the configuration of a qemu VM from a remote. If a node is provided, the VM must be on that node, otherwise the node is determined automatically.
 	ListRemotesQemuConfig(ctx context.Context, remote string, vmid string, params *ListRemotesQemuConfigParams) (*ListRemotesQemuConfigResponse, error)
+	// UpdateRemotesQemuConfig PUT /pve/remotes/{remote}/qemu/{vmid}/config
+	// Change allowed CPU, memory, and general options, tags, or notes of a remote QEMU VM. Changes that a running VM cannot apply stay pending until it is stopped and started again.
+	UpdateRemotesQemuConfig(ctx context.Context, remote string, vmid string, params *UpdateRemotesQemuConfigParams) error
 	// ListRemotesQemuFirewall GET /pve/remotes/{remote}/qemu/{vmid}/firewall
 	// Directory index.
 	ListRemotesQemuFirewall(ctx context.Context, remote string, vmid string) error
@@ -248,9 +305,15 @@ type Service interface {
 	// ListRemotesQemuPending GET /pve/remotes/{remote}/qemu/{vmid}/pending
 	// Get the pending configuration of a qemu VM from a remote. If a node is provided, the VM must be on that node, otherwise the node is determined automatically.
 	ListRemotesQemuPending(ctx context.Context, remote string, vmid string, params *ListRemotesQemuPendingParams) (*ListRemotesQemuPendingResponse, error)
+	// CreateRemotesQemuReboot POST /pve/remotes/{remote}/qemu/{vmid}/reboot
+	// Reboot a remote qemu vm by shutting it down and starting it again, which applies pending changes.
+	CreateRemotesQemuReboot(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuRebootParams) (*CreateRemotesQemuRebootResponse, error)
 	// CreateRemotesQemuRemoteMigrate POST /pve/remotes/{remote}/qemu/{vmid}/remote-migrate
 	// Perform a remote migration of a VM.
 	CreateRemotesQemuRemoteMigrate(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuRemoteMigrateParams) (*CreateRemotesQemuRemoteMigrateResponse, error)
+	// CreateRemotesQemuReset POST /pve/remotes/{remote}/qemu/{vmid}/reset
+	// Reset a remote qemu vm immediately, like pressing the reset button of a computer.
+	CreateRemotesQemuReset(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuResetParams) (*CreateRemotesQemuResetResponse, error)
 	// CreateRemotesQemuResume POST /pve/remotes/{remote}/qemu/{vmid}/resume
 	// Resume a paused or suspended remote qemu vm.
 	CreateRemotesQemuResume(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuResumeParams) (*CreateRemotesQemuResumeResponse, error)
@@ -284,11 +347,14 @@ type Service interface {
 	// CreateRemotesQemuStop POST /pve/remotes/{remote}/qemu/{vmid}/stop
 	// Stop a remote qemu vm.
 	CreateRemotesQemuStop(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuStopParams) (*CreateRemotesQemuStopResponse, error)
+	// CreateRemotesQemuSuspend POST /pve/remotes/{remote}/qemu/{vmid}/suspend
+	// Suspend a remote qemu vm, which pauses it, or hibernates it with `todisk`. Use resume to continue a paused VM.
+	CreateRemotesQemuSuspend(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuSuspendParams) (*CreateRemotesQemuSuspendResponse, error)
 	// CreateRemotesQemuTermproxy POST /pve/remotes/{remote}/qemu/{vmid}/termproxy
 	// Call termproxy and return shell ticket
 	CreateRemotesQemuTermproxy(ctx context.Context, remote string, vmid string) (*CreateRemotesQemuTermproxyResponse, error)
 	// CreateRemotesQemuVncproxy POST /pve/remotes/{remote}/qemu/{vmid}/vncproxy
-	// Call vncproxy and return shell ticket.
+	// Call vncproxy and return a VNC ticket.
 	CreateRemotesQemuVncproxy(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuVncproxyParams) (*CreateRemotesQemuVncproxyResponse, error)
 	// ListRemotesQemuVncwebsocket GET /pve/remotes/{remote}/qemu/{vmid}/vncwebsocket
 	// Upgraded to websocket
@@ -297,10 +363,10 @@ type Service interface {
 	// Query the cluster's resources.
 	ListRemotesResources(ctx context.Context, remote string, params *ListRemotesResourcesParams) (*ListRemotesResourcesResponse, error)
 	// ListRemotesTasks GET /pve/remotes/{remote}/tasks
-	// Get the list of tasks either for a specific node, or query all at once.
+	// Get the list of tasks either for a specific node, or query all at once. When querying all nodes, offline nodes and nodes whose request fails are left out.
 	ListRemotesTasks(ctx context.Context, remote string, params *ListRemotesTasksParams) (*ListRemotesTasksResponse, error)
 	// DeleteRemotesTasks DELETE /pve/remotes/{remote}/tasks/{upid}
-	// Get the status of a task from a Proxmox VE instance.
+	// Stop a task on a Proxmox VE instance.
 	DeleteRemotesTasks(ctx context.Context, remote string, upid string) error
 	// GetRemotesTasks GET /pve/remotes/{remote}/tasks/{upid}
 	// Directory index.
@@ -369,17 +435,35 @@ func (s *service) ListFirewall(ctx context.Context) error {
 	return nil
 }
 
+// ListFirewallStatusParams is the request payload for ListFirewallStatus.
+type ListFirewallStatusParams struct {
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+}
+
 // ListFirewallStatusResponse mirrors the shape returned by GET /pve/firewall/status.
 // Get firewall status of remotes
 type ListFirewallStatusResponse []json.RawMessage
 
 // ListFirewallStatus implements Service.ListFirewallStatus. GET /pve/firewall/status.
-func (s *service) ListFirewallStatus(ctx context.Context) (*ListFirewallStatusResponse, error) {
+func (s *service) ListFirewallStatus(ctx context.Context, params *ListFirewallStatusParams) (*ListFirewallStatusResponse, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("pve.ListFirewallStatus: ctx must not be nil")
 	}
 	path := "/pve/firewall/status"
 	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListFirewallStatus: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListFirewallStatus: decode params: %w", err)
+		}
+	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
 		return nil, fmt.Errorf("pve.ListFirewallStatus: %w", err)
@@ -405,7 +489,7 @@ func (s *service) ListFirewallStatus(ctx context.Context) (*ListFirewallStatusRe
 
 // CreateProbeTlsParams is the request payload for CreateProbeTls.
 type CreateProbeTlsParams struct {
-	// Fingerprint Fingerprint of the target remote.
+	// Fingerprint X509 certificate fingerprint (sha256).
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	// Hostname Hostname (with optional port) of the target remote
 	Hostname string `json:"hostname"`
@@ -443,7 +527,7 @@ func (s *service) CreateProbeTls(ctx context.Context, params *CreateProbeTlsPara
 
 // ListRealmsParams is the request payload for ListRealms.
 type ListRealmsParams struct {
-	// Fingerprint Fingerprint of the target remote.
+	// Fingerprint X509 certificate fingerprint (sha256).
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	// Hostname Hostname (with optional port) of the target remote
 	Hostname string `json:"hostname"`
@@ -547,6 +631,268 @@ func (s *service) GetRemotes(ctx context.Context, remote string) error {
 	return nil
 }
 
+// ListRemotesBulkAction implements Service.ListRemotesBulkAction. GET /pve/remotes/{remote}/bulk-action.
+func (s *service) ListRemotesBulkAction(ctx context.Context, remote string) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.ListRemotesBulkAction: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/bulk-action", url.PathEscape(remote))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.ListRemotesBulkAction: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.ListRemotesBulkAction: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// ListRemotesBulkActionGuest implements Service.ListRemotesBulkActionGuest. GET /pve/remotes/{remote}/bulk-action/guest.
+func (s *service) ListRemotesBulkActionGuest(ctx context.Context, remote string) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.ListRemotesBulkActionGuest: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/bulk-action/guest", url.PathEscape(remote))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.ListRemotesBulkActionGuest: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.ListRemotesBulkActionGuest: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// CreateRemotesBulkActionGuestHibernateParams is the request payload for CreateRemotesBulkActionGuestHibernate.
+type CreateRemotesBulkActionGuestHibernateParams struct {
+	// MaxWorkers How many guests the remote handles at the same time, instead of its default.
+	MaxWorkers *int64 `json:"max-workers,omitempty"`
+	// Vms The IDs of the guests to act on.
+	Vms []int64 `json:"vms"`
+}
+
+// CreateRemotesBulkActionGuestHibernateResponse is the raw JSON returned by POST /pve/remotes/{remote}/bulk-action/guest/hibernate.
+// A remote UPID
+type CreateRemotesBulkActionGuestHibernateResponse = json.RawMessage
+
+// CreateRemotesBulkActionGuestHibernate implements Service.CreateRemotesBulkActionGuestHibernate. POST /pve/remotes/{remote}/bulk-action/guest/hibernate.
+func (s *service) CreateRemotesBulkActionGuestHibernate(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestHibernateParams) (*CreateRemotesBulkActionGuestHibernateResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/bulk-action/guest/hibernate", url.PathEscape(remote))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesBulkActionGuestHibernateResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesBulkActionGuestHibernateResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestHibernate: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRemotesBulkActionGuestMigrateParams is the request payload for CreateRemotesBulkActionGuestMigrate.
+type CreateRemotesBulkActionGuestMigrateParams struct {
+	// MaxWorkers How many guests the remote handles at the same time, instead of its default.
+	MaxWorkers *int64 `json:"max-workers,omitempty"`
+	// Online Enable live migration for running virtual machines and restart migration for running containers.
+	Online *bool `json:"online,omitempty"`
+	// Target Node name (or 'localhost')
+	Target string `json:"target"`
+	// Vms The IDs of the guests to act on.
+	Vms []int64 `json:"vms"`
+	// WithLocalDisks Enable live storage migration for local disks.
+	WithLocalDisks *bool `json:"with-local-disks,omitempty"`
+}
+
+// CreateRemotesBulkActionGuestMigrateResponse is the raw JSON returned by POST /pve/remotes/{remote}/bulk-action/guest/migrate.
+// A remote UPID
+type CreateRemotesBulkActionGuestMigrateResponse = json.RawMessage
+
+// CreateRemotesBulkActionGuestMigrate implements Service.CreateRemotesBulkActionGuestMigrate. POST /pve/remotes/{remote}/bulk-action/guest/migrate.
+func (s *service) CreateRemotesBulkActionGuestMigrate(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestMigrateParams) (*CreateRemotesBulkActionGuestMigrateResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/bulk-action/guest/migrate", url.PathEscape(remote))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesBulkActionGuestMigrateResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesBulkActionGuestMigrateResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestMigrate: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRemotesBulkActionGuestShutdownParams is the request payload for CreateRemotesBulkActionGuestShutdown.
+type CreateRemotesBulkActionGuestShutdownParams struct {
+	// ForceStop Stop guests that do not shut down within the timeout.
+	ForceStop *bool `json:"force-stop,omitempty"`
+	// MaxWorkers How many guests the remote handles at the same time, instead of its default.
+	MaxWorkers *int64 `json:"max-workers,omitempty"`
+	// Timeout How many seconds to wait for a guest to shut down, if its startup settings set no shutdown timeout.
+	Timeout *int64 `json:"timeout,omitempty"`
+	// Vms The IDs of the guests to act on.
+	Vms []int64 `json:"vms"`
+}
+
+// CreateRemotesBulkActionGuestShutdownResponse is the raw JSON returned by POST /pve/remotes/{remote}/bulk-action/guest/shutdown.
+// A remote UPID
+type CreateRemotesBulkActionGuestShutdownResponse = json.RawMessage
+
+// CreateRemotesBulkActionGuestShutdown implements Service.CreateRemotesBulkActionGuestShutdown. POST /pve/remotes/{remote}/bulk-action/guest/shutdown.
+func (s *service) CreateRemotesBulkActionGuestShutdown(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestShutdownParams) (*CreateRemotesBulkActionGuestShutdownResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/bulk-action/guest/shutdown", url.PathEscape(remote))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesBulkActionGuestShutdownResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesBulkActionGuestShutdownResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestShutdown: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRemotesBulkActionGuestStartParams is the request payload for CreateRemotesBulkActionGuestStart.
+type CreateRemotesBulkActionGuestStartParams struct {
+	// MaxWorkers How many guests the remote handles at the same time, instead of its default.
+	MaxWorkers *int64 `json:"max-workers,omitempty"`
+	// Vms The IDs of the guests to act on.
+	Vms []int64 `json:"vms"`
+}
+
+// CreateRemotesBulkActionGuestStartResponse is the raw JSON returned by POST /pve/remotes/{remote}/bulk-action/guest/start.
+// A remote UPID
+type CreateRemotesBulkActionGuestStartResponse = json.RawMessage
+
+// CreateRemotesBulkActionGuestStart implements Service.CreateRemotesBulkActionGuestStart. POST /pve/remotes/{remote}/bulk-action/guest/start.
+func (s *service) CreateRemotesBulkActionGuestStart(ctx context.Context, remote string, params *CreateRemotesBulkActionGuestStartParams) (*CreateRemotesBulkActionGuestStartResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/bulk-action/guest/start", url.PathEscape(remote))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesBulkActionGuestStartResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesBulkActionGuestStartResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesBulkActionGuestStart: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // ListRemotesClusterNextidParams is the request payload for ListRemotesClusterNextid.
 type ListRemotesClusterNextidParams struct {
 	// TargetEndpoint The target endpoint to use for the connection.
@@ -554,6 +900,7 @@ type ListRemotesClusterNextidParams struct {
 }
 
 // ListRemotesClusterNextidResponse is the raw JSON returned by GET /pve/remotes/{remote}/cluster-nextid.
+// The next free VMID.
 type ListRemotesClusterNextidResponse = json.RawMessage
 
 // ListRemotesClusterNextid implements Service.ListRemotesClusterNextid. GET /pve/remotes/{remote}/cluster-nextid.
@@ -1467,6 +1814,8 @@ type ListRemotesLxcConfigResponse struct {
 	Lxc [][]string `json:"lxc,omitempty"`
 	// Memory Amount of RAM for the container in MB.
 	Memory *client.PVEInt `json:"memory,omitempty"`
+	// Meta Read-only meta-information about this container, for example its creation time.
+	Meta *string `json:"meta,omitempty"`
 	// Mp0 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
 	Mp0 *string `json:"mp0,omitempty"`
 	// Mp1 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
@@ -2624,6 +2973,1704 @@ func (s *service) ListRemotesLxcConfig(ctx context.Context, remote string, vmid 
 	return out, nil
 }
 
+// UpdateRemotesLxcConfigParams is the request payload for UpdateRemotesLxcConfig.
+type UpdateRemotesLxcConfigParams struct {
+	// Arch OS architecture type.
+	Arch *string `json:"arch,omitempty"`
+	// Cmode Console mode. By default, the console command tries to open a connection to one of the available tty devices. By setting cmode to 'console' it tries to attach to /dev/console instead. If you set cmode to 'shell', it simply invokes a shell inside the container (no login).
+	Cmode *string `json:"cmode,omitempty"`
+	// Console Attach a console device (/dev/console) to the container.
+	Console *bool `json:"console,omitempty"`
+	// Cores The number of cores assigned to the container. A container can use all available cores by default.
+	Cores *int64 `json:"cores,omitempty"`
+	// Cpulimit Limit of CPU usage.  NOTE: If the computer has 2 CPUs, it has a total of '2' CPU time. Value '0' indicates no CPU limit.
+	Cpulimit *float64 `json:"cpulimit,omitempty"`
+	// Cpuunits CPU weight for a container, will be clamped to [1, 10000] in cgroup v2.
+	Cpuunits *int64 `json:"cpuunits,omitempty"`
+	// Debug Try to be more verbose. For now this only enables debug log-level on start.
+	Debug *bool `json:"debug,omitempty"`
+	// Delete A list of settings you want to delete.
+	Delete []string `json:"delete,omitempty"`
+	// Description Description for the Container. Shown in the web-interface CT's summary. This is saved as comment inside the configuration file.
+	Description *string `json:"description,omitempty"`
+	// Dev0 Device to pass through to the container
+	Dev0 *string `json:"dev0,omitempty"`
+	// Dev1 Device to pass through to the container
+	Dev1 *string `json:"dev1,omitempty"`
+	// Dev10 Device to pass through to the container
+	Dev10 *string `json:"dev10,omitempty"`
+	// Dev100 Device to pass through to the container
+	Dev100 *string `json:"dev100,omitempty"`
+	// Dev101 Device to pass through to the container
+	Dev101 *string `json:"dev101,omitempty"`
+	// Dev102 Device to pass through to the container
+	Dev102 *string `json:"dev102,omitempty"`
+	// Dev103 Device to pass through to the container
+	Dev103 *string `json:"dev103,omitempty"`
+	// Dev104 Device to pass through to the container
+	Dev104 *string `json:"dev104,omitempty"`
+	// Dev105 Device to pass through to the container
+	Dev105 *string `json:"dev105,omitempty"`
+	// Dev106 Device to pass through to the container
+	Dev106 *string `json:"dev106,omitempty"`
+	// Dev107 Device to pass through to the container
+	Dev107 *string `json:"dev107,omitempty"`
+	// Dev108 Device to pass through to the container
+	Dev108 *string `json:"dev108,omitempty"`
+	// Dev109 Device to pass through to the container
+	Dev109 *string `json:"dev109,omitempty"`
+	// Dev11 Device to pass through to the container
+	Dev11 *string `json:"dev11,omitempty"`
+	// Dev110 Device to pass through to the container
+	Dev110 *string `json:"dev110,omitempty"`
+	// Dev111 Device to pass through to the container
+	Dev111 *string `json:"dev111,omitempty"`
+	// Dev112 Device to pass through to the container
+	Dev112 *string `json:"dev112,omitempty"`
+	// Dev113 Device to pass through to the container
+	Dev113 *string `json:"dev113,omitempty"`
+	// Dev114 Device to pass through to the container
+	Dev114 *string `json:"dev114,omitempty"`
+	// Dev115 Device to pass through to the container
+	Dev115 *string `json:"dev115,omitempty"`
+	// Dev116 Device to pass through to the container
+	Dev116 *string `json:"dev116,omitempty"`
+	// Dev117 Device to pass through to the container
+	Dev117 *string `json:"dev117,omitempty"`
+	// Dev118 Device to pass through to the container
+	Dev118 *string `json:"dev118,omitempty"`
+	// Dev119 Device to pass through to the container
+	Dev119 *string `json:"dev119,omitempty"`
+	// Dev12 Device to pass through to the container
+	Dev12 *string `json:"dev12,omitempty"`
+	// Dev120 Device to pass through to the container
+	Dev120 *string `json:"dev120,omitempty"`
+	// Dev121 Device to pass through to the container
+	Dev121 *string `json:"dev121,omitempty"`
+	// Dev122 Device to pass through to the container
+	Dev122 *string `json:"dev122,omitempty"`
+	// Dev123 Device to pass through to the container
+	Dev123 *string `json:"dev123,omitempty"`
+	// Dev124 Device to pass through to the container
+	Dev124 *string `json:"dev124,omitempty"`
+	// Dev125 Device to pass through to the container
+	Dev125 *string `json:"dev125,omitempty"`
+	// Dev126 Device to pass through to the container
+	Dev126 *string `json:"dev126,omitempty"`
+	// Dev127 Device to pass through to the container
+	Dev127 *string `json:"dev127,omitempty"`
+	// Dev128 Device to pass through to the container
+	Dev128 *string `json:"dev128,omitempty"`
+	// Dev129 Device to pass through to the container
+	Dev129 *string `json:"dev129,omitempty"`
+	// Dev13 Device to pass through to the container
+	Dev13 *string `json:"dev13,omitempty"`
+	// Dev130 Device to pass through to the container
+	Dev130 *string `json:"dev130,omitempty"`
+	// Dev131 Device to pass through to the container
+	Dev131 *string `json:"dev131,omitempty"`
+	// Dev132 Device to pass through to the container
+	Dev132 *string `json:"dev132,omitempty"`
+	// Dev133 Device to pass through to the container
+	Dev133 *string `json:"dev133,omitempty"`
+	// Dev134 Device to pass through to the container
+	Dev134 *string `json:"dev134,omitempty"`
+	// Dev135 Device to pass through to the container
+	Dev135 *string `json:"dev135,omitempty"`
+	// Dev136 Device to pass through to the container
+	Dev136 *string `json:"dev136,omitempty"`
+	// Dev137 Device to pass through to the container
+	Dev137 *string `json:"dev137,omitempty"`
+	// Dev138 Device to pass through to the container
+	Dev138 *string `json:"dev138,omitempty"`
+	// Dev139 Device to pass through to the container
+	Dev139 *string `json:"dev139,omitempty"`
+	// Dev14 Device to pass through to the container
+	Dev14 *string `json:"dev14,omitempty"`
+	// Dev140 Device to pass through to the container
+	Dev140 *string `json:"dev140,omitempty"`
+	// Dev141 Device to pass through to the container
+	Dev141 *string `json:"dev141,omitempty"`
+	// Dev142 Device to pass through to the container
+	Dev142 *string `json:"dev142,omitempty"`
+	// Dev143 Device to pass through to the container
+	Dev143 *string `json:"dev143,omitempty"`
+	// Dev144 Device to pass through to the container
+	Dev144 *string `json:"dev144,omitempty"`
+	// Dev145 Device to pass through to the container
+	Dev145 *string `json:"dev145,omitempty"`
+	// Dev146 Device to pass through to the container
+	Dev146 *string `json:"dev146,omitempty"`
+	// Dev147 Device to pass through to the container
+	Dev147 *string `json:"dev147,omitempty"`
+	// Dev148 Device to pass through to the container
+	Dev148 *string `json:"dev148,omitempty"`
+	// Dev149 Device to pass through to the container
+	Dev149 *string `json:"dev149,omitempty"`
+	// Dev15 Device to pass through to the container
+	Dev15 *string `json:"dev15,omitempty"`
+	// Dev150 Device to pass through to the container
+	Dev150 *string `json:"dev150,omitempty"`
+	// Dev151 Device to pass through to the container
+	Dev151 *string `json:"dev151,omitempty"`
+	// Dev152 Device to pass through to the container
+	Dev152 *string `json:"dev152,omitempty"`
+	// Dev153 Device to pass through to the container
+	Dev153 *string `json:"dev153,omitempty"`
+	// Dev154 Device to pass through to the container
+	Dev154 *string `json:"dev154,omitempty"`
+	// Dev155 Device to pass through to the container
+	Dev155 *string `json:"dev155,omitempty"`
+	// Dev156 Device to pass through to the container
+	Dev156 *string `json:"dev156,omitempty"`
+	// Dev157 Device to pass through to the container
+	Dev157 *string `json:"dev157,omitempty"`
+	// Dev158 Device to pass through to the container
+	Dev158 *string `json:"dev158,omitempty"`
+	// Dev159 Device to pass through to the container
+	Dev159 *string `json:"dev159,omitempty"`
+	// Dev16 Device to pass through to the container
+	Dev16 *string `json:"dev16,omitempty"`
+	// Dev160 Device to pass through to the container
+	Dev160 *string `json:"dev160,omitempty"`
+	// Dev161 Device to pass through to the container
+	Dev161 *string `json:"dev161,omitempty"`
+	// Dev162 Device to pass through to the container
+	Dev162 *string `json:"dev162,omitempty"`
+	// Dev163 Device to pass through to the container
+	Dev163 *string `json:"dev163,omitempty"`
+	// Dev164 Device to pass through to the container
+	Dev164 *string `json:"dev164,omitempty"`
+	// Dev165 Device to pass through to the container
+	Dev165 *string `json:"dev165,omitempty"`
+	// Dev166 Device to pass through to the container
+	Dev166 *string `json:"dev166,omitempty"`
+	// Dev167 Device to pass through to the container
+	Dev167 *string `json:"dev167,omitempty"`
+	// Dev168 Device to pass through to the container
+	Dev168 *string `json:"dev168,omitempty"`
+	// Dev169 Device to pass through to the container
+	Dev169 *string `json:"dev169,omitempty"`
+	// Dev17 Device to pass through to the container
+	Dev17 *string `json:"dev17,omitempty"`
+	// Dev170 Device to pass through to the container
+	Dev170 *string `json:"dev170,omitempty"`
+	// Dev171 Device to pass through to the container
+	Dev171 *string `json:"dev171,omitempty"`
+	// Dev172 Device to pass through to the container
+	Dev172 *string `json:"dev172,omitempty"`
+	// Dev173 Device to pass through to the container
+	Dev173 *string `json:"dev173,omitempty"`
+	// Dev174 Device to pass through to the container
+	Dev174 *string `json:"dev174,omitempty"`
+	// Dev175 Device to pass through to the container
+	Dev175 *string `json:"dev175,omitempty"`
+	// Dev176 Device to pass through to the container
+	Dev176 *string `json:"dev176,omitempty"`
+	// Dev177 Device to pass through to the container
+	Dev177 *string `json:"dev177,omitempty"`
+	// Dev178 Device to pass through to the container
+	Dev178 *string `json:"dev178,omitempty"`
+	// Dev179 Device to pass through to the container
+	Dev179 *string `json:"dev179,omitempty"`
+	// Dev18 Device to pass through to the container
+	Dev18 *string `json:"dev18,omitempty"`
+	// Dev180 Device to pass through to the container
+	Dev180 *string `json:"dev180,omitempty"`
+	// Dev181 Device to pass through to the container
+	Dev181 *string `json:"dev181,omitempty"`
+	// Dev182 Device to pass through to the container
+	Dev182 *string `json:"dev182,omitempty"`
+	// Dev183 Device to pass through to the container
+	Dev183 *string `json:"dev183,omitempty"`
+	// Dev184 Device to pass through to the container
+	Dev184 *string `json:"dev184,omitempty"`
+	// Dev185 Device to pass through to the container
+	Dev185 *string `json:"dev185,omitempty"`
+	// Dev186 Device to pass through to the container
+	Dev186 *string `json:"dev186,omitempty"`
+	// Dev187 Device to pass through to the container
+	Dev187 *string `json:"dev187,omitempty"`
+	// Dev188 Device to pass through to the container
+	Dev188 *string `json:"dev188,omitempty"`
+	// Dev189 Device to pass through to the container
+	Dev189 *string `json:"dev189,omitempty"`
+	// Dev19 Device to pass through to the container
+	Dev19 *string `json:"dev19,omitempty"`
+	// Dev190 Device to pass through to the container
+	Dev190 *string `json:"dev190,omitempty"`
+	// Dev191 Device to pass through to the container
+	Dev191 *string `json:"dev191,omitempty"`
+	// Dev192 Device to pass through to the container
+	Dev192 *string `json:"dev192,omitempty"`
+	// Dev193 Device to pass through to the container
+	Dev193 *string `json:"dev193,omitempty"`
+	// Dev194 Device to pass through to the container
+	Dev194 *string `json:"dev194,omitempty"`
+	// Dev195 Device to pass through to the container
+	Dev195 *string `json:"dev195,omitempty"`
+	// Dev196 Device to pass through to the container
+	Dev196 *string `json:"dev196,omitempty"`
+	// Dev197 Device to pass through to the container
+	Dev197 *string `json:"dev197,omitempty"`
+	// Dev198 Device to pass through to the container
+	Dev198 *string `json:"dev198,omitempty"`
+	// Dev199 Device to pass through to the container
+	Dev199 *string `json:"dev199,omitempty"`
+	// Dev2 Device to pass through to the container
+	Dev2 *string `json:"dev2,omitempty"`
+	// Dev20 Device to pass through to the container
+	Dev20 *string `json:"dev20,omitempty"`
+	// Dev200 Device to pass through to the container
+	Dev200 *string `json:"dev200,omitempty"`
+	// Dev201 Device to pass through to the container
+	Dev201 *string `json:"dev201,omitempty"`
+	// Dev202 Device to pass through to the container
+	Dev202 *string `json:"dev202,omitempty"`
+	// Dev203 Device to pass through to the container
+	Dev203 *string `json:"dev203,omitempty"`
+	// Dev204 Device to pass through to the container
+	Dev204 *string `json:"dev204,omitempty"`
+	// Dev205 Device to pass through to the container
+	Dev205 *string `json:"dev205,omitempty"`
+	// Dev206 Device to pass through to the container
+	Dev206 *string `json:"dev206,omitempty"`
+	// Dev207 Device to pass through to the container
+	Dev207 *string `json:"dev207,omitempty"`
+	// Dev208 Device to pass through to the container
+	Dev208 *string `json:"dev208,omitempty"`
+	// Dev209 Device to pass through to the container
+	Dev209 *string `json:"dev209,omitempty"`
+	// Dev21 Device to pass through to the container
+	Dev21 *string `json:"dev21,omitempty"`
+	// Dev210 Device to pass through to the container
+	Dev210 *string `json:"dev210,omitempty"`
+	// Dev211 Device to pass through to the container
+	Dev211 *string `json:"dev211,omitempty"`
+	// Dev212 Device to pass through to the container
+	Dev212 *string `json:"dev212,omitempty"`
+	// Dev213 Device to pass through to the container
+	Dev213 *string `json:"dev213,omitempty"`
+	// Dev214 Device to pass through to the container
+	Dev214 *string `json:"dev214,omitempty"`
+	// Dev215 Device to pass through to the container
+	Dev215 *string `json:"dev215,omitempty"`
+	// Dev216 Device to pass through to the container
+	Dev216 *string `json:"dev216,omitempty"`
+	// Dev217 Device to pass through to the container
+	Dev217 *string `json:"dev217,omitempty"`
+	// Dev218 Device to pass through to the container
+	Dev218 *string `json:"dev218,omitempty"`
+	// Dev219 Device to pass through to the container
+	Dev219 *string `json:"dev219,omitempty"`
+	// Dev22 Device to pass through to the container
+	Dev22 *string `json:"dev22,omitempty"`
+	// Dev220 Device to pass through to the container
+	Dev220 *string `json:"dev220,omitempty"`
+	// Dev221 Device to pass through to the container
+	Dev221 *string `json:"dev221,omitempty"`
+	// Dev222 Device to pass through to the container
+	Dev222 *string `json:"dev222,omitempty"`
+	// Dev223 Device to pass through to the container
+	Dev223 *string `json:"dev223,omitempty"`
+	// Dev224 Device to pass through to the container
+	Dev224 *string `json:"dev224,omitempty"`
+	// Dev225 Device to pass through to the container
+	Dev225 *string `json:"dev225,omitempty"`
+	// Dev226 Device to pass through to the container
+	Dev226 *string `json:"dev226,omitempty"`
+	// Dev227 Device to pass through to the container
+	Dev227 *string `json:"dev227,omitempty"`
+	// Dev228 Device to pass through to the container
+	Dev228 *string `json:"dev228,omitempty"`
+	// Dev229 Device to pass through to the container
+	Dev229 *string `json:"dev229,omitempty"`
+	// Dev23 Device to pass through to the container
+	Dev23 *string `json:"dev23,omitempty"`
+	// Dev230 Device to pass through to the container
+	Dev230 *string `json:"dev230,omitempty"`
+	// Dev231 Device to pass through to the container
+	Dev231 *string `json:"dev231,omitempty"`
+	// Dev232 Device to pass through to the container
+	Dev232 *string `json:"dev232,omitempty"`
+	// Dev233 Device to pass through to the container
+	Dev233 *string `json:"dev233,omitempty"`
+	// Dev234 Device to pass through to the container
+	Dev234 *string `json:"dev234,omitempty"`
+	// Dev235 Device to pass through to the container
+	Dev235 *string `json:"dev235,omitempty"`
+	// Dev236 Device to pass through to the container
+	Dev236 *string `json:"dev236,omitempty"`
+	// Dev237 Device to pass through to the container
+	Dev237 *string `json:"dev237,omitempty"`
+	// Dev238 Device to pass through to the container
+	Dev238 *string `json:"dev238,omitempty"`
+	// Dev239 Device to pass through to the container
+	Dev239 *string `json:"dev239,omitempty"`
+	// Dev24 Device to pass through to the container
+	Dev24 *string `json:"dev24,omitempty"`
+	// Dev240 Device to pass through to the container
+	Dev240 *string `json:"dev240,omitempty"`
+	// Dev241 Device to pass through to the container
+	Dev241 *string `json:"dev241,omitempty"`
+	// Dev242 Device to pass through to the container
+	Dev242 *string `json:"dev242,omitempty"`
+	// Dev243 Device to pass through to the container
+	Dev243 *string `json:"dev243,omitempty"`
+	// Dev244 Device to pass through to the container
+	Dev244 *string `json:"dev244,omitempty"`
+	// Dev245 Device to pass through to the container
+	Dev245 *string `json:"dev245,omitempty"`
+	// Dev246 Device to pass through to the container
+	Dev246 *string `json:"dev246,omitempty"`
+	// Dev247 Device to pass through to the container
+	Dev247 *string `json:"dev247,omitempty"`
+	// Dev248 Device to pass through to the container
+	Dev248 *string `json:"dev248,omitempty"`
+	// Dev249 Device to pass through to the container
+	Dev249 *string `json:"dev249,omitempty"`
+	// Dev25 Device to pass through to the container
+	Dev25 *string `json:"dev25,omitempty"`
+	// Dev250 Device to pass through to the container
+	Dev250 *string `json:"dev250,omitempty"`
+	// Dev251 Device to pass through to the container
+	Dev251 *string `json:"dev251,omitempty"`
+	// Dev252 Device to pass through to the container
+	Dev252 *string `json:"dev252,omitempty"`
+	// Dev253 Device to pass through to the container
+	Dev253 *string `json:"dev253,omitempty"`
+	// Dev254 Device to pass through to the container
+	Dev254 *string `json:"dev254,omitempty"`
+	// Dev255 Device to pass through to the container
+	Dev255 *string `json:"dev255,omitempty"`
+	// Dev26 Device to pass through to the container
+	Dev26 *string `json:"dev26,omitempty"`
+	// Dev27 Device to pass through to the container
+	Dev27 *string `json:"dev27,omitempty"`
+	// Dev28 Device to pass through to the container
+	Dev28 *string `json:"dev28,omitempty"`
+	// Dev29 Device to pass through to the container
+	Dev29 *string `json:"dev29,omitempty"`
+	// Dev3 Device to pass through to the container
+	Dev3 *string `json:"dev3,omitempty"`
+	// Dev30 Device to pass through to the container
+	Dev30 *string `json:"dev30,omitempty"`
+	// Dev31 Device to pass through to the container
+	Dev31 *string `json:"dev31,omitempty"`
+	// Dev32 Device to pass through to the container
+	Dev32 *string `json:"dev32,omitempty"`
+	// Dev33 Device to pass through to the container
+	Dev33 *string `json:"dev33,omitempty"`
+	// Dev34 Device to pass through to the container
+	Dev34 *string `json:"dev34,omitempty"`
+	// Dev35 Device to pass through to the container
+	Dev35 *string `json:"dev35,omitempty"`
+	// Dev36 Device to pass through to the container
+	Dev36 *string `json:"dev36,omitempty"`
+	// Dev37 Device to pass through to the container
+	Dev37 *string `json:"dev37,omitempty"`
+	// Dev38 Device to pass through to the container
+	Dev38 *string `json:"dev38,omitempty"`
+	// Dev39 Device to pass through to the container
+	Dev39 *string `json:"dev39,omitempty"`
+	// Dev4 Device to pass through to the container
+	Dev4 *string `json:"dev4,omitempty"`
+	// Dev40 Device to pass through to the container
+	Dev40 *string `json:"dev40,omitempty"`
+	// Dev41 Device to pass through to the container
+	Dev41 *string `json:"dev41,omitempty"`
+	// Dev42 Device to pass through to the container
+	Dev42 *string `json:"dev42,omitempty"`
+	// Dev43 Device to pass through to the container
+	Dev43 *string `json:"dev43,omitempty"`
+	// Dev44 Device to pass through to the container
+	Dev44 *string `json:"dev44,omitempty"`
+	// Dev45 Device to pass through to the container
+	Dev45 *string `json:"dev45,omitempty"`
+	// Dev46 Device to pass through to the container
+	Dev46 *string `json:"dev46,omitempty"`
+	// Dev47 Device to pass through to the container
+	Dev47 *string `json:"dev47,omitempty"`
+	// Dev48 Device to pass through to the container
+	Dev48 *string `json:"dev48,omitempty"`
+	// Dev49 Device to pass through to the container
+	Dev49 *string `json:"dev49,omitempty"`
+	// Dev5 Device to pass through to the container
+	Dev5 *string `json:"dev5,omitempty"`
+	// Dev50 Device to pass through to the container
+	Dev50 *string `json:"dev50,omitempty"`
+	// Dev51 Device to pass through to the container
+	Dev51 *string `json:"dev51,omitempty"`
+	// Dev52 Device to pass through to the container
+	Dev52 *string `json:"dev52,omitempty"`
+	// Dev53 Device to pass through to the container
+	Dev53 *string `json:"dev53,omitempty"`
+	// Dev54 Device to pass through to the container
+	Dev54 *string `json:"dev54,omitempty"`
+	// Dev55 Device to pass through to the container
+	Dev55 *string `json:"dev55,omitempty"`
+	// Dev56 Device to pass through to the container
+	Dev56 *string `json:"dev56,omitempty"`
+	// Dev57 Device to pass through to the container
+	Dev57 *string `json:"dev57,omitempty"`
+	// Dev58 Device to pass through to the container
+	Dev58 *string `json:"dev58,omitempty"`
+	// Dev59 Device to pass through to the container
+	Dev59 *string `json:"dev59,omitempty"`
+	// Dev6 Device to pass through to the container
+	Dev6 *string `json:"dev6,omitempty"`
+	// Dev60 Device to pass through to the container
+	Dev60 *string `json:"dev60,omitempty"`
+	// Dev61 Device to pass through to the container
+	Dev61 *string `json:"dev61,omitempty"`
+	// Dev62 Device to pass through to the container
+	Dev62 *string `json:"dev62,omitempty"`
+	// Dev63 Device to pass through to the container
+	Dev63 *string `json:"dev63,omitempty"`
+	// Dev64 Device to pass through to the container
+	Dev64 *string `json:"dev64,omitempty"`
+	// Dev65 Device to pass through to the container
+	Dev65 *string `json:"dev65,omitempty"`
+	// Dev66 Device to pass through to the container
+	Dev66 *string `json:"dev66,omitempty"`
+	// Dev67 Device to pass through to the container
+	Dev67 *string `json:"dev67,omitempty"`
+	// Dev68 Device to pass through to the container
+	Dev68 *string `json:"dev68,omitempty"`
+	// Dev69 Device to pass through to the container
+	Dev69 *string `json:"dev69,omitempty"`
+	// Dev7 Device to pass through to the container
+	Dev7 *string `json:"dev7,omitempty"`
+	// Dev70 Device to pass through to the container
+	Dev70 *string `json:"dev70,omitempty"`
+	// Dev71 Device to pass through to the container
+	Dev71 *string `json:"dev71,omitempty"`
+	// Dev72 Device to pass through to the container
+	Dev72 *string `json:"dev72,omitempty"`
+	// Dev73 Device to pass through to the container
+	Dev73 *string `json:"dev73,omitempty"`
+	// Dev74 Device to pass through to the container
+	Dev74 *string `json:"dev74,omitempty"`
+	// Dev75 Device to pass through to the container
+	Dev75 *string `json:"dev75,omitempty"`
+	// Dev76 Device to pass through to the container
+	Dev76 *string `json:"dev76,omitempty"`
+	// Dev77 Device to pass through to the container
+	Dev77 *string `json:"dev77,omitempty"`
+	// Dev78 Device to pass through to the container
+	Dev78 *string `json:"dev78,omitempty"`
+	// Dev79 Device to pass through to the container
+	Dev79 *string `json:"dev79,omitempty"`
+	// Dev8 Device to pass through to the container
+	Dev8 *string `json:"dev8,omitempty"`
+	// Dev80 Device to pass through to the container
+	Dev80 *string `json:"dev80,omitempty"`
+	// Dev81 Device to pass through to the container
+	Dev81 *string `json:"dev81,omitempty"`
+	// Dev82 Device to pass through to the container
+	Dev82 *string `json:"dev82,omitempty"`
+	// Dev83 Device to pass through to the container
+	Dev83 *string `json:"dev83,omitempty"`
+	// Dev84 Device to pass through to the container
+	Dev84 *string `json:"dev84,omitempty"`
+	// Dev85 Device to pass through to the container
+	Dev85 *string `json:"dev85,omitempty"`
+	// Dev86 Device to pass through to the container
+	Dev86 *string `json:"dev86,omitempty"`
+	// Dev87 Device to pass through to the container
+	Dev87 *string `json:"dev87,omitempty"`
+	// Dev88 Device to pass through to the container
+	Dev88 *string `json:"dev88,omitempty"`
+	// Dev89 Device to pass through to the container
+	Dev89 *string `json:"dev89,omitempty"`
+	// Dev9 Device to pass through to the container
+	Dev9 *string `json:"dev9,omitempty"`
+	// Dev90 Device to pass through to the container
+	Dev90 *string `json:"dev90,omitempty"`
+	// Dev91 Device to pass through to the container
+	Dev91 *string `json:"dev91,omitempty"`
+	// Dev92 Device to pass through to the container
+	Dev92 *string `json:"dev92,omitempty"`
+	// Dev93 Device to pass through to the container
+	Dev93 *string `json:"dev93,omitempty"`
+	// Dev94 Device to pass through to the container
+	Dev94 *string `json:"dev94,omitempty"`
+	// Dev95 Device to pass through to the container
+	Dev95 *string `json:"dev95,omitempty"`
+	// Dev96 Device to pass through to the container
+	Dev96 *string `json:"dev96,omitempty"`
+	// Dev97 Device to pass through to the container
+	Dev97 *string `json:"dev97,omitempty"`
+	// Dev98 Device to pass through to the container
+	Dev98 *string `json:"dev98,omitempty"`
+	// Dev99 Device to pass through to the container
+	Dev99 *string `json:"dev99,omitempty"`
+	// Digest Prevent changes if current configuration file has different SHA1 digest. This can be used to prevent concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+	// Entrypoint Command to run as init, optionally with arguments; may start with an absolute path, relative path, or a binary in $PATH.
+	Entrypoint *string `json:"entrypoint,omitempty"`
+	// Env The container runtime environment as NUL-separated list. Replaces any lxc.environment.runtime entries in the config.
+	Env *string `json:"env,omitempty"`
+	// Features Allow containers access to advanced features.
+	Features *string `json:"features,omitempty"`
+	// Hookscript Script that will be executed during various steps in the containers lifetime.
+	Hookscript *string `json:"hookscript,omitempty"`
+	// Hostname Set a host name for the container.
+	Hostname *string `json:"hostname,omitempty"`
+	// Lock Lock/unlock the container.
+	Lock *string `json:"lock,omitempty"`
+	// Memory Amount of RAM for the container in MB.
+	Memory *int64 `json:"memory,omitempty"`
+	// Mp0 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp0 *string `json:"mp0,omitempty"`
+	// Mp1 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp1 *string `json:"mp1,omitempty"`
+	// Mp10 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp10 *string `json:"mp10,omitempty"`
+	// Mp100 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp100 *string `json:"mp100,omitempty"`
+	// Mp101 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp101 *string `json:"mp101,omitempty"`
+	// Mp102 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp102 *string `json:"mp102,omitempty"`
+	// Mp103 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp103 *string `json:"mp103,omitempty"`
+	// Mp104 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp104 *string `json:"mp104,omitempty"`
+	// Mp105 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp105 *string `json:"mp105,omitempty"`
+	// Mp106 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp106 *string `json:"mp106,omitempty"`
+	// Mp107 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp107 *string `json:"mp107,omitempty"`
+	// Mp108 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp108 *string `json:"mp108,omitempty"`
+	// Mp109 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp109 *string `json:"mp109,omitempty"`
+	// Mp11 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp11 *string `json:"mp11,omitempty"`
+	// Mp110 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp110 *string `json:"mp110,omitempty"`
+	// Mp111 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp111 *string `json:"mp111,omitempty"`
+	// Mp112 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp112 *string `json:"mp112,omitempty"`
+	// Mp113 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp113 *string `json:"mp113,omitempty"`
+	// Mp114 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp114 *string `json:"mp114,omitempty"`
+	// Mp115 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp115 *string `json:"mp115,omitempty"`
+	// Mp116 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp116 *string `json:"mp116,omitempty"`
+	// Mp117 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp117 *string `json:"mp117,omitempty"`
+	// Mp118 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp118 *string `json:"mp118,omitempty"`
+	// Mp119 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp119 *string `json:"mp119,omitempty"`
+	// Mp12 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp12 *string `json:"mp12,omitempty"`
+	// Mp120 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp120 *string `json:"mp120,omitempty"`
+	// Mp121 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp121 *string `json:"mp121,omitempty"`
+	// Mp122 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp122 *string `json:"mp122,omitempty"`
+	// Mp123 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp123 *string `json:"mp123,omitempty"`
+	// Mp124 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp124 *string `json:"mp124,omitempty"`
+	// Mp125 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp125 *string `json:"mp125,omitempty"`
+	// Mp126 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp126 *string `json:"mp126,omitempty"`
+	// Mp127 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp127 *string `json:"mp127,omitempty"`
+	// Mp128 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp128 *string `json:"mp128,omitempty"`
+	// Mp129 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp129 *string `json:"mp129,omitempty"`
+	// Mp13 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp13 *string `json:"mp13,omitempty"`
+	// Mp130 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp130 *string `json:"mp130,omitempty"`
+	// Mp131 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp131 *string `json:"mp131,omitempty"`
+	// Mp132 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp132 *string `json:"mp132,omitempty"`
+	// Mp133 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp133 *string `json:"mp133,omitempty"`
+	// Mp134 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp134 *string `json:"mp134,omitempty"`
+	// Mp135 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp135 *string `json:"mp135,omitempty"`
+	// Mp136 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp136 *string `json:"mp136,omitempty"`
+	// Mp137 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp137 *string `json:"mp137,omitempty"`
+	// Mp138 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp138 *string `json:"mp138,omitempty"`
+	// Mp139 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp139 *string `json:"mp139,omitempty"`
+	// Mp14 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp14 *string `json:"mp14,omitempty"`
+	// Mp140 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp140 *string `json:"mp140,omitempty"`
+	// Mp141 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp141 *string `json:"mp141,omitempty"`
+	// Mp142 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp142 *string `json:"mp142,omitempty"`
+	// Mp143 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp143 *string `json:"mp143,omitempty"`
+	// Mp144 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp144 *string `json:"mp144,omitempty"`
+	// Mp145 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp145 *string `json:"mp145,omitempty"`
+	// Mp146 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp146 *string `json:"mp146,omitempty"`
+	// Mp147 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp147 *string `json:"mp147,omitempty"`
+	// Mp148 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp148 *string `json:"mp148,omitempty"`
+	// Mp149 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp149 *string `json:"mp149,omitempty"`
+	// Mp15 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp15 *string `json:"mp15,omitempty"`
+	// Mp150 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp150 *string `json:"mp150,omitempty"`
+	// Mp151 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp151 *string `json:"mp151,omitempty"`
+	// Mp152 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp152 *string `json:"mp152,omitempty"`
+	// Mp153 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp153 *string `json:"mp153,omitempty"`
+	// Mp154 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp154 *string `json:"mp154,omitempty"`
+	// Mp155 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp155 *string `json:"mp155,omitempty"`
+	// Mp156 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp156 *string `json:"mp156,omitempty"`
+	// Mp157 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp157 *string `json:"mp157,omitempty"`
+	// Mp158 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp158 *string `json:"mp158,omitempty"`
+	// Mp159 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp159 *string `json:"mp159,omitempty"`
+	// Mp16 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp16 *string `json:"mp16,omitempty"`
+	// Mp160 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp160 *string `json:"mp160,omitempty"`
+	// Mp161 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp161 *string `json:"mp161,omitempty"`
+	// Mp162 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp162 *string `json:"mp162,omitempty"`
+	// Mp163 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp163 *string `json:"mp163,omitempty"`
+	// Mp164 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp164 *string `json:"mp164,omitempty"`
+	// Mp165 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp165 *string `json:"mp165,omitempty"`
+	// Mp166 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp166 *string `json:"mp166,omitempty"`
+	// Mp167 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp167 *string `json:"mp167,omitempty"`
+	// Mp168 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp168 *string `json:"mp168,omitempty"`
+	// Mp169 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp169 *string `json:"mp169,omitempty"`
+	// Mp17 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp17 *string `json:"mp17,omitempty"`
+	// Mp170 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp170 *string `json:"mp170,omitempty"`
+	// Mp171 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp171 *string `json:"mp171,omitempty"`
+	// Mp172 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp172 *string `json:"mp172,omitempty"`
+	// Mp173 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp173 *string `json:"mp173,omitempty"`
+	// Mp174 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp174 *string `json:"mp174,omitempty"`
+	// Mp175 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp175 *string `json:"mp175,omitempty"`
+	// Mp176 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp176 *string `json:"mp176,omitempty"`
+	// Mp177 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp177 *string `json:"mp177,omitempty"`
+	// Mp178 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp178 *string `json:"mp178,omitempty"`
+	// Mp179 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp179 *string `json:"mp179,omitempty"`
+	// Mp18 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp18 *string `json:"mp18,omitempty"`
+	// Mp180 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp180 *string `json:"mp180,omitempty"`
+	// Mp181 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp181 *string `json:"mp181,omitempty"`
+	// Mp182 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp182 *string `json:"mp182,omitempty"`
+	// Mp183 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp183 *string `json:"mp183,omitempty"`
+	// Mp184 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp184 *string `json:"mp184,omitempty"`
+	// Mp185 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp185 *string `json:"mp185,omitempty"`
+	// Mp186 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp186 *string `json:"mp186,omitempty"`
+	// Mp187 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp187 *string `json:"mp187,omitempty"`
+	// Mp188 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp188 *string `json:"mp188,omitempty"`
+	// Mp189 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp189 *string `json:"mp189,omitempty"`
+	// Mp19 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp19 *string `json:"mp19,omitempty"`
+	// Mp190 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp190 *string `json:"mp190,omitempty"`
+	// Mp191 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp191 *string `json:"mp191,omitempty"`
+	// Mp192 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp192 *string `json:"mp192,omitempty"`
+	// Mp193 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp193 *string `json:"mp193,omitempty"`
+	// Mp194 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp194 *string `json:"mp194,omitempty"`
+	// Mp195 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp195 *string `json:"mp195,omitempty"`
+	// Mp196 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp196 *string `json:"mp196,omitempty"`
+	// Mp197 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp197 *string `json:"mp197,omitempty"`
+	// Mp198 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp198 *string `json:"mp198,omitempty"`
+	// Mp199 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp199 *string `json:"mp199,omitempty"`
+	// Mp2 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp2 *string `json:"mp2,omitempty"`
+	// Mp20 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp20 *string `json:"mp20,omitempty"`
+	// Mp200 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp200 *string `json:"mp200,omitempty"`
+	// Mp201 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp201 *string `json:"mp201,omitempty"`
+	// Mp202 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp202 *string `json:"mp202,omitempty"`
+	// Mp203 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp203 *string `json:"mp203,omitempty"`
+	// Mp204 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp204 *string `json:"mp204,omitempty"`
+	// Mp205 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp205 *string `json:"mp205,omitempty"`
+	// Mp206 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp206 *string `json:"mp206,omitempty"`
+	// Mp207 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp207 *string `json:"mp207,omitempty"`
+	// Mp208 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp208 *string `json:"mp208,omitempty"`
+	// Mp209 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp209 *string `json:"mp209,omitempty"`
+	// Mp21 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp21 *string `json:"mp21,omitempty"`
+	// Mp210 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp210 *string `json:"mp210,omitempty"`
+	// Mp211 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp211 *string `json:"mp211,omitempty"`
+	// Mp212 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp212 *string `json:"mp212,omitempty"`
+	// Mp213 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp213 *string `json:"mp213,omitempty"`
+	// Mp214 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp214 *string `json:"mp214,omitempty"`
+	// Mp215 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp215 *string `json:"mp215,omitempty"`
+	// Mp216 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp216 *string `json:"mp216,omitempty"`
+	// Mp217 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp217 *string `json:"mp217,omitempty"`
+	// Mp218 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp218 *string `json:"mp218,omitempty"`
+	// Mp219 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp219 *string `json:"mp219,omitempty"`
+	// Mp22 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp22 *string `json:"mp22,omitempty"`
+	// Mp220 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp220 *string `json:"mp220,omitempty"`
+	// Mp221 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp221 *string `json:"mp221,omitempty"`
+	// Mp222 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp222 *string `json:"mp222,omitempty"`
+	// Mp223 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp223 *string `json:"mp223,omitempty"`
+	// Mp224 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp224 *string `json:"mp224,omitempty"`
+	// Mp225 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp225 *string `json:"mp225,omitempty"`
+	// Mp226 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp226 *string `json:"mp226,omitempty"`
+	// Mp227 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp227 *string `json:"mp227,omitempty"`
+	// Mp228 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp228 *string `json:"mp228,omitempty"`
+	// Mp229 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp229 *string `json:"mp229,omitempty"`
+	// Mp23 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp23 *string `json:"mp23,omitempty"`
+	// Mp230 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp230 *string `json:"mp230,omitempty"`
+	// Mp231 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp231 *string `json:"mp231,omitempty"`
+	// Mp232 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp232 *string `json:"mp232,omitempty"`
+	// Mp233 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp233 *string `json:"mp233,omitempty"`
+	// Mp234 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp234 *string `json:"mp234,omitempty"`
+	// Mp235 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp235 *string `json:"mp235,omitempty"`
+	// Mp236 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp236 *string `json:"mp236,omitempty"`
+	// Mp237 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp237 *string `json:"mp237,omitempty"`
+	// Mp238 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp238 *string `json:"mp238,omitempty"`
+	// Mp239 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp239 *string `json:"mp239,omitempty"`
+	// Mp24 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp24 *string `json:"mp24,omitempty"`
+	// Mp240 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp240 *string `json:"mp240,omitempty"`
+	// Mp241 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp241 *string `json:"mp241,omitempty"`
+	// Mp242 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp242 *string `json:"mp242,omitempty"`
+	// Mp243 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp243 *string `json:"mp243,omitempty"`
+	// Mp244 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp244 *string `json:"mp244,omitempty"`
+	// Mp245 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp245 *string `json:"mp245,omitempty"`
+	// Mp246 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp246 *string `json:"mp246,omitempty"`
+	// Mp247 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp247 *string `json:"mp247,omitempty"`
+	// Mp248 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp248 *string `json:"mp248,omitempty"`
+	// Mp249 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp249 *string `json:"mp249,omitempty"`
+	// Mp25 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp25 *string `json:"mp25,omitempty"`
+	// Mp250 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp250 *string `json:"mp250,omitempty"`
+	// Mp251 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp251 *string `json:"mp251,omitempty"`
+	// Mp252 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp252 *string `json:"mp252,omitempty"`
+	// Mp253 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp253 *string `json:"mp253,omitempty"`
+	// Mp254 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp254 *string `json:"mp254,omitempty"`
+	// Mp255 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp255 *string `json:"mp255,omitempty"`
+	// Mp26 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp26 *string `json:"mp26,omitempty"`
+	// Mp27 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp27 *string `json:"mp27,omitempty"`
+	// Mp28 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp28 *string `json:"mp28,omitempty"`
+	// Mp29 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp29 *string `json:"mp29,omitempty"`
+	// Mp3 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp3 *string `json:"mp3,omitempty"`
+	// Mp30 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp30 *string `json:"mp30,omitempty"`
+	// Mp31 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp31 *string `json:"mp31,omitempty"`
+	// Mp32 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp32 *string `json:"mp32,omitempty"`
+	// Mp33 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp33 *string `json:"mp33,omitempty"`
+	// Mp34 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp34 *string `json:"mp34,omitempty"`
+	// Mp35 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp35 *string `json:"mp35,omitempty"`
+	// Mp36 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp36 *string `json:"mp36,omitempty"`
+	// Mp37 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp37 *string `json:"mp37,omitempty"`
+	// Mp38 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp38 *string `json:"mp38,omitempty"`
+	// Mp39 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp39 *string `json:"mp39,omitempty"`
+	// Mp4 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp4 *string `json:"mp4,omitempty"`
+	// Mp40 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp40 *string `json:"mp40,omitempty"`
+	// Mp41 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp41 *string `json:"mp41,omitempty"`
+	// Mp42 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp42 *string `json:"mp42,omitempty"`
+	// Mp43 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp43 *string `json:"mp43,omitempty"`
+	// Mp44 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp44 *string `json:"mp44,omitempty"`
+	// Mp45 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp45 *string `json:"mp45,omitempty"`
+	// Mp46 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp46 *string `json:"mp46,omitempty"`
+	// Mp47 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp47 *string `json:"mp47,omitempty"`
+	// Mp48 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp48 *string `json:"mp48,omitempty"`
+	// Mp49 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp49 *string `json:"mp49,omitempty"`
+	// Mp5 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp5 *string `json:"mp5,omitempty"`
+	// Mp50 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp50 *string `json:"mp50,omitempty"`
+	// Mp51 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp51 *string `json:"mp51,omitempty"`
+	// Mp52 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp52 *string `json:"mp52,omitempty"`
+	// Mp53 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp53 *string `json:"mp53,omitempty"`
+	// Mp54 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp54 *string `json:"mp54,omitempty"`
+	// Mp55 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp55 *string `json:"mp55,omitempty"`
+	// Mp56 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp56 *string `json:"mp56,omitempty"`
+	// Mp57 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp57 *string `json:"mp57,omitempty"`
+	// Mp58 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp58 *string `json:"mp58,omitempty"`
+	// Mp59 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp59 *string `json:"mp59,omitempty"`
+	// Mp6 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp6 *string `json:"mp6,omitempty"`
+	// Mp60 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp60 *string `json:"mp60,omitempty"`
+	// Mp61 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp61 *string `json:"mp61,omitempty"`
+	// Mp62 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp62 *string `json:"mp62,omitempty"`
+	// Mp63 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp63 *string `json:"mp63,omitempty"`
+	// Mp64 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp64 *string `json:"mp64,omitempty"`
+	// Mp65 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp65 *string `json:"mp65,omitempty"`
+	// Mp66 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp66 *string `json:"mp66,omitempty"`
+	// Mp67 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp67 *string `json:"mp67,omitempty"`
+	// Mp68 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp68 *string `json:"mp68,omitempty"`
+	// Mp69 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp69 *string `json:"mp69,omitempty"`
+	// Mp7 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp7 *string `json:"mp7,omitempty"`
+	// Mp70 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp70 *string `json:"mp70,omitempty"`
+	// Mp71 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp71 *string `json:"mp71,omitempty"`
+	// Mp72 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp72 *string `json:"mp72,omitempty"`
+	// Mp73 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp73 *string `json:"mp73,omitempty"`
+	// Mp74 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp74 *string `json:"mp74,omitempty"`
+	// Mp75 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp75 *string `json:"mp75,omitempty"`
+	// Mp76 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp76 *string `json:"mp76,omitempty"`
+	// Mp77 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp77 *string `json:"mp77,omitempty"`
+	// Mp78 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp78 *string `json:"mp78,omitempty"`
+	// Mp79 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp79 *string `json:"mp79,omitempty"`
+	// Mp8 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp8 *string `json:"mp8,omitempty"`
+	// Mp80 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp80 *string `json:"mp80,omitempty"`
+	// Mp81 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp81 *string `json:"mp81,omitempty"`
+	// Mp82 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp82 *string `json:"mp82,omitempty"`
+	// Mp83 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp83 *string `json:"mp83,omitempty"`
+	// Mp84 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp84 *string `json:"mp84,omitempty"`
+	// Mp85 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp85 *string `json:"mp85,omitempty"`
+	// Mp86 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp86 *string `json:"mp86,omitempty"`
+	// Mp87 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp87 *string `json:"mp87,omitempty"`
+	// Mp88 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp88 *string `json:"mp88,omitempty"`
+	// Mp89 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp89 *string `json:"mp89,omitempty"`
+	// Mp9 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp9 *string `json:"mp9,omitempty"`
+	// Mp90 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp90 *string `json:"mp90,omitempty"`
+	// Mp91 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp91 *string `json:"mp91,omitempty"`
+	// Mp92 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp92 *string `json:"mp92,omitempty"`
+	// Mp93 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp93 *string `json:"mp93,omitempty"`
+	// Mp94 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp94 *string `json:"mp94,omitempty"`
+	// Mp95 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp95 *string `json:"mp95,omitempty"`
+	// Mp96 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp96 *string `json:"mp96,omitempty"`
+	// Mp97 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp97 *string `json:"mp97,omitempty"`
+	// Mp98 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp98 *string `json:"mp98,omitempty"`
+	// Mp99 Use volume as container mount point. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume.
+	Mp99 *string `json:"mp99,omitempty"`
+	// Nameserver Sets DNS server IP address for a container. Create will automatically use the setting from the host if you neither set searchdomain nor nameserver.
+	Nameserver []string `json:"nameserver,omitempty"`
+	// Net0 Specifies network interfaces for the container.
+	Net0 *string `json:"net0,omitempty"`
+	// Net1 Specifies network interfaces for the container.
+	Net1 *string `json:"net1,omitempty"`
+	// Net10 Specifies network interfaces for the container.
+	Net10 *string `json:"net10,omitempty"`
+	// Net11 Specifies network interfaces for the container.
+	Net11 *string `json:"net11,omitempty"`
+	// Net12 Specifies network interfaces for the container.
+	Net12 *string `json:"net12,omitempty"`
+	// Net13 Specifies network interfaces for the container.
+	Net13 *string `json:"net13,omitempty"`
+	// Net14 Specifies network interfaces for the container.
+	Net14 *string `json:"net14,omitempty"`
+	// Net15 Specifies network interfaces for the container.
+	Net15 *string `json:"net15,omitempty"`
+	// Net16 Specifies network interfaces for the container.
+	Net16 *string `json:"net16,omitempty"`
+	// Net17 Specifies network interfaces for the container.
+	Net17 *string `json:"net17,omitempty"`
+	// Net18 Specifies network interfaces for the container.
+	Net18 *string `json:"net18,omitempty"`
+	// Net19 Specifies network interfaces for the container.
+	Net19 *string `json:"net19,omitempty"`
+	// Net2 Specifies network interfaces for the container.
+	Net2 *string `json:"net2,omitempty"`
+	// Net20 Specifies network interfaces for the container.
+	Net20 *string `json:"net20,omitempty"`
+	// Net21 Specifies network interfaces for the container.
+	Net21 *string `json:"net21,omitempty"`
+	// Net22 Specifies network interfaces for the container.
+	Net22 *string `json:"net22,omitempty"`
+	// Net23 Specifies network interfaces for the container.
+	Net23 *string `json:"net23,omitempty"`
+	// Net24 Specifies network interfaces for the container.
+	Net24 *string `json:"net24,omitempty"`
+	// Net25 Specifies network interfaces for the container.
+	Net25 *string `json:"net25,omitempty"`
+	// Net26 Specifies network interfaces for the container.
+	Net26 *string `json:"net26,omitempty"`
+	// Net27 Specifies network interfaces for the container.
+	Net27 *string `json:"net27,omitempty"`
+	// Net28 Specifies network interfaces for the container.
+	Net28 *string `json:"net28,omitempty"`
+	// Net29 Specifies network interfaces for the container.
+	Net29 *string `json:"net29,omitempty"`
+	// Net3 Specifies network interfaces for the container.
+	Net3 *string `json:"net3,omitempty"`
+	// Net30 Specifies network interfaces for the container.
+	Net30 *string `json:"net30,omitempty"`
+	// Net31 Specifies network interfaces for the container.
+	Net31 *string `json:"net31,omitempty"`
+	// Net4 Specifies network interfaces for the container.
+	Net4 *string `json:"net4,omitempty"`
+	// Net5 Specifies network interfaces for the container.
+	Net5 *string `json:"net5,omitempty"`
+	// Net6 Specifies network interfaces for the container.
+	Net6 *string `json:"net6,omitempty"`
+	// Net7 Specifies network interfaces for the container.
+	Net7 *string `json:"net7,omitempty"`
+	// Net8 Specifies network interfaces for the container.
+	Net8 *string `json:"net8,omitempty"`
+	// Net9 Specifies network interfaces for the container.
+	Net9 *string `json:"net9,omitempty"`
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
+	// Onboot Specifies whether a container will be started during system bootup.
+	Onboot *bool `json:"onboot,omitempty"`
+	// Ostype OS type. This is used to setup configuration inside the container, and corresponds to lxc setup scripts in /usr/share/lxc/config/<ostype>.common.conf. Value 'unmanaged' can be used to skip and OS specific setup.
+	Ostype *string `json:"ostype,omitempty"`
+	// Protection Sets the protection flag of the container. This will prevent the CT or CT's disk remove/update operation.
+	Protection *bool `json:"protection,omitempty"`
+	// Revert Revert a pending change.
+	Revert []string `json:"revert,omitempty"`
+	// Rootfs Use volume as container root.
+	Rootfs *string `json:"rootfs,omitempty"`
+	// Searchdomain Sets DNS search domains for a container. Create will automatically use the setting from the host if you neither set searchdomain nor nameserver.
+	Searchdomain []string `json:"searchdomain,omitempty"`
+	// Startup Startup and shutdown behavior. Order is a non-negative number defining the general startup order. Shutdown in done with reverse ordering. Additionally you can set the 'up' or 'down' delay in seconds, which specifies a delay to wait before the next VM is started or stopped.
+	Startup *string `json:"startup,omitempty"`
+	// Swap Amount of SWAP for the container in MB.
+	Swap *int64 `json:"swap,omitempty"`
+	// Tags Tags of the Container. This is only meta information.
+	Tags []string `json:"tags,omitempty"`
+	// Template Enable/disable Template.
+	Template *bool `json:"template,omitempty"`
+	// Timezone Time zone to use in the container. If option isn't set, then nothing will be done. Can be set to 'host' to match the host time zone, or an arbitrary time zone option from /usr/share/zoneinfo/zone.tab
+	Timezone *string `json:"timezone,omitempty"`
+	// Tty Specify the number of tty available to the container
+	Tty *int64 `json:"tty,omitempty"`
+	// Unprivileged Makes the container run as unprivileged user. For creation, the default is 1. For restore, the default is the value from the backup. (Should not be modified manually.)
+	Unprivileged *bool `json:"unprivileged,omitempty"`
+	// Unused0 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused0 *string `json:"unused0,omitempty"`
+	// Unused1 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused1 *string `json:"unused1,omitempty"`
+	// Unused10 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused10 *string `json:"unused10,omitempty"`
+	// Unused100 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused100 *string `json:"unused100,omitempty"`
+	// Unused101 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused101 *string `json:"unused101,omitempty"`
+	// Unused102 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused102 *string `json:"unused102,omitempty"`
+	// Unused103 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused103 *string `json:"unused103,omitempty"`
+	// Unused104 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused104 *string `json:"unused104,omitempty"`
+	// Unused105 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused105 *string `json:"unused105,omitempty"`
+	// Unused106 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused106 *string `json:"unused106,omitempty"`
+	// Unused107 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused107 *string `json:"unused107,omitempty"`
+	// Unused108 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused108 *string `json:"unused108,omitempty"`
+	// Unused109 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused109 *string `json:"unused109,omitempty"`
+	// Unused11 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused11 *string `json:"unused11,omitempty"`
+	// Unused110 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused110 *string `json:"unused110,omitempty"`
+	// Unused111 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused111 *string `json:"unused111,omitempty"`
+	// Unused112 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused112 *string `json:"unused112,omitempty"`
+	// Unused113 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused113 *string `json:"unused113,omitempty"`
+	// Unused114 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused114 *string `json:"unused114,omitempty"`
+	// Unused115 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused115 *string `json:"unused115,omitempty"`
+	// Unused116 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused116 *string `json:"unused116,omitempty"`
+	// Unused117 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused117 *string `json:"unused117,omitempty"`
+	// Unused118 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused118 *string `json:"unused118,omitempty"`
+	// Unused119 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused119 *string `json:"unused119,omitempty"`
+	// Unused12 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused12 *string `json:"unused12,omitempty"`
+	// Unused120 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused120 *string `json:"unused120,omitempty"`
+	// Unused121 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused121 *string `json:"unused121,omitempty"`
+	// Unused122 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused122 *string `json:"unused122,omitempty"`
+	// Unused123 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused123 *string `json:"unused123,omitempty"`
+	// Unused124 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused124 *string `json:"unused124,omitempty"`
+	// Unused125 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused125 *string `json:"unused125,omitempty"`
+	// Unused126 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused126 *string `json:"unused126,omitempty"`
+	// Unused127 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused127 *string `json:"unused127,omitempty"`
+	// Unused128 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused128 *string `json:"unused128,omitempty"`
+	// Unused129 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused129 *string `json:"unused129,omitempty"`
+	// Unused13 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused13 *string `json:"unused13,omitempty"`
+	// Unused130 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused130 *string `json:"unused130,omitempty"`
+	// Unused131 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused131 *string `json:"unused131,omitempty"`
+	// Unused132 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused132 *string `json:"unused132,omitempty"`
+	// Unused133 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused133 *string `json:"unused133,omitempty"`
+	// Unused134 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused134 *string `json:"unused134,omitempty"`
+	// Unused135 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused135 *string `json:"unused135,omitempty"`
+	// Unused136 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused136 *string `json:"unused136,omitempty"`
+	// Unused137 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused137 *string `json:"unused137,omitempty"`
+	// Unused138 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused138 *string `json:"unused138,omitempty"`
+	// Unused139 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused139 *string `json:"unused139,omitempty"`
+	// Unused14 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused14 *string `json:"unused14,omitempty"`
+	// Unused140 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused140 *string `json:"unused140,omitempty"`
+	// Unused141 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused141 *string `json:"unused141,omitempty"`
+	// Unused142 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused142 *string `json:"unused142,omitempty"`
+	// Unused143 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused143 *string `json:"unused143,omitempty"`
+	// Unused144 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused144 *string `json:"unused144,omitempty"`
+	// Unused145 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused145 *string `json:"unused145,omitempty"`
+	// Unused146 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused146 *string `json:"unused146,omitempty"`
+	// Unused147 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused147 *string `json:"unused147,omitempty"`
+	// Unused148 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused148 *string `json:"unused148,omitempty"`
+	// Unused149 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused149 *string `json:"unused149,omitempty"`
+	// Unused15 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused15 *string `json:"unused15,omitempty"`
+	// Unused150 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused150 *string `json:"unused150,omitempty"`
+	// Unused151 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused151 *string `json:"unused151,omitempty"`
+	// Unused152 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused152 *string `json:"unused152,omitempty"`
+	// Unused153 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused153 *string `json:"unused153,omitempty"`
+	// Unused154 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused154 *string `json:"unused154,omitempty"`
+	// Unused155 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused155 *string `json:"unused155,omitempty"`
+	// Unused156 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused156 *string `json:"unused156,omitempty"`
+	// Unused157 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused157 *string `json:"unused157,omitempty"`
+	// Unused158 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused158 *string `json:"unused158,omitempty"`
+	// Unused159 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused159 *string `json:"unused159,omitempty"`
+	// Unused16 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused16 *string `json:"unused16,omitempty"`
+	// Unused160 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused160 *string `json:"unused160,omitempty"`
+	// Unused161 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused161 *string `json:"unused161,omitempty"`
+	// Unused162 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused162 *string `json:"unused162,omitempty"`
+	// Unused163 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused163 *string `json:"unused163,omitempty"`
+	// Unused164 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused164 *string `json:"unused164,omitempty"`
+	// Unused165 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused165 *string `json:"unused165,omitempty"`
+	// Unused166 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused166 *string `json:"unused166,omitempty"`
+	// Unused167 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused167 *string `json:"unused167,omitempty"`
+	// Unused168 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused168 *string `json:"unused168,omitempty"`
+	// Unused169 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused169 *string `json:"unused169,omitempty"`
+	// Unused17 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused17 *string `json:"unused17,omitempty"`
+	// Unused170 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused170 *string `json:"unused170,omitempty"`
+	// Unused171 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused171 *string `json:"unused171,omitempty"`
+	// Unused172 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused172 *string `json:"unused172,omitempty"`
+	// Unused173 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused173 *string `json:"unused173,omitempty"`
+	// Unused174 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused174 *string `json:"unused174,omitempty"`
+	// Unused175 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused175 *string `json:"unused175,omitempty"`
+	// Unused176 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused176 *string `json:"unused176,omitempty"`
+	// Unused177 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused177 *string `json:"unused177,omitempty"`
+	// Unused178 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused178 *string `json:"unused178,omitempty"`
+	// Unused179 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused179 *string `json:"unused179,omitempty"`
+	// Unused18 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused18 *string `json:"unused18,omitempty"`
+	// Unused180 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused180 *string `json:"unused180,omitempty"`
+	// Unused181 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused181 *string `json:"unused181,omitempty"`
+	// Unused182 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused182 *string `json:"unused182,omitempty"`
+	// Unused183 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused183 *string `json:"unused183,omitempty"`
+	// Unused184 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused184 *string `json:"unused184,omitempty"`
+	// Unused185 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused185 *string `json:"unused185,omitempty"`
+	// Unused186 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused186 *string `json:"unused186,omitempty"`
+	// Unused187 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused187 *string `json:"unused187,omitempty"`
+	// Unused188 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused188 *string `json:"unused188,omitempty"`
+	// Unused189 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused189 *string `json:"unused189,omitempty"`
+	// Unused19 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused19 *string `json:"unused19,omitempty"`
+	// Unused190 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused190 *string `json:"unused190,omitempty"`
+	// Unused191 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused191 *string `json:"unused191,omitempty"`
+	// Unused192 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused192 *string `json:"unused192,omitempty"`
+	// Unused193 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused193 *string `json:"unused193,omitempty"`
+	// Unused194 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused194 *string `json:"unused194,omitempty"`
+	// Unused195 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused195 *string `json:"unused195,omitempty"`
+	// Unused196 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused196 *string `json:"unused196,omitempty"`
+	// Unused197 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused197 *string `json:"unused197,omitempty"`
+	// Unused198 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused198 *string `json:"unused198,omitempty"`
+	// Unused199 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused199 *string `json:"unused199,omitempty"`
+	// Unused2 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused2 *string `json:"unused2,omitempty"`
+	// Unused20 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused20 *string `json:"unused20,omitempty"`
+	// Unused200 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused200 *string `json:"unused200,omitempty"`
+	// Unused201 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused201 *string `json:"unused201,omitempty"`
+	// Unused202 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused202 *string `json:"unused202,omitempty"`
+	// Unused203 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused203 *string `json:"unused203,omitempty"`
+	// Unused204 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused204 *string `json:"unused204,omitempty"`
+	// Unused205 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused205 *string `json:"unused205,omitempty"`
+	// Unused206 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused206 *string `json:"unused206,omitempty"`
+	// Unused207 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused207 *string `json:"unused207,omitempty"`
+	// Unused208 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused208 *string `json:"unused208,omitempty"`
+	// Unused209 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused209 *string `json:"unused209,omitempty"`
+	// Unused21 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused21 *string `json:"unused21,omitempty"`
+	// Unused210 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused210 *string `json:"unused210,omitempty"`
+	// Unused211 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused211 *string `json:"unused211,omitempty"`
+	// Unused212 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused212 *string `json:"unused212,omitempty"`
+	// Unused213 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused213 *string `json:"unused213,omitempty"`
+	// Unused214 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused214 *string `json:"unused214,omitempty"`
+	// Unused215 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused215 *string `json:"unused215,omitempty"`
+	// Unused216 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused216 *string `json:"unused216,omitempty"`
+	// Unused217 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused217 *string `json:"unused217,omitempty"`
+	// Unused218 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused218 *string `json:"unused218,omitempty"`
+	// Unused219 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused219 *string `json:"unused219,omitempty"`
+	// Unused22 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused22 *string `json:"unused22,omitempty"`
+	// Unused220 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused220 *string `json:"unused220,omitempty"`
+	// Unused221 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused221 *string `json:"unused221,omitempty"`
+	// Unused222 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused222 *string `json:"unused222,omitempty"`
+	// Unused223 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused223 *string `json:"unused223,omitempty"`
+	// Unused224 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused224 *string `json:"unused224,omitempty"`
+	// Unused225 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused225 *string `json:"unused225,omitempty"`
+	// Unused226 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused226 *string `json:"unused226,omitempty"`
+	// Unused227 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused227 *string `json:"unused227,omitempty"`
+	// Unused228 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused228 *string `json:"unused228,omitempty"`
+	// Unused229 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused229 *string `json:"unused229,omitempty"`
+	// Unused23 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused23 *string `json:"unused23,omitempty"`
+	// Unused230 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused230 *string `json:"unused230,omitempty"`
+	// Unused231 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused231 *string `json:"unused231,omitempty"`
+	// Unused232 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused232 *string `json:"unused232,omitempty"`
+	// Unused233 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused233 *string `json:"unused233,omitempty"`
+	// Unused234 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused234 *string `json:"unused234,omitempty"`
+	// Unused235 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused235 *string `json:"unused235,omitempty"`
+	// Unused236 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused236 *string `json:"unused236,omitempty"`
+	// Unused237 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused237 *string `json:"unused237,omitempty"`
+	// Unused238 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused238 *string `json:"unused238,omitempty"`
+	// Unused239 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused239 *string `json:"unused239,omitempty"`
+	// Unused24 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused24 *string `json:"unused24,omitempty"`
+	// Unused240 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused240 *string `json:"unused240,omitempty"`
+	// Unused241 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused241 *string `json:"unused241,omitempty"`
+	// Unused242 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused242 *string `json:"unused242,omitempty"`
+	// Unused243 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused243 *string `json:"unused243,omitempty"`
+	// Unused244 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused244 *string `json:"unused244,omitempty"`
+	// Unused245 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused245 *string `json:"unused245,omitempty"`
+	// Unused246 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused246 *string `json:"unused246,omitempty"`
+	// Unused247 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused247 *string `json:"unused247,omitempty"`
+	// Unused248 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused248 *string `json:"unused248,omitempty"`
+	// Unused249 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused249 *string `json:"unused249,omitempty"`
+	// Unused25 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused25 *string `json:"unused25,omitempty"`
+	// Unused250 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused250 *string `json:"unused250,omitempty"`
+	// Unused251 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused251 *string `json:"unused251,omitempty"`
+	// Unused252 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused252 *string `json:"unused252,omitempty"`
+	// Unused253 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused253 *string `json:"unused253,omitempty"`
+	// Unused254 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused254 *string `json:"unused254,omitempty"`
+	// Unused255 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused255 *string `json:"unused255,omitempty"`
+	// Unused26 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused26 *string `json:"unused26,omitempty"`
+	// Unused27 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused27 *string `json:"unused27,omitempty"`
+	// Unused28 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused28 *string `json:"unused28,omitempty"`
+	// Unused29 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused29 *string `json:"unused29,omitempty"`
+	// Unused3 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused3 *string `json:"unused3,omitempty"`
+	// Unused30 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused30 *string `json:"unused30,omitempty"`
+	// Unused31 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused31 *string `json:"unused31,omitempty"`
+	// Unused32 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused32 *string `json:"unused32,omitempty"`
+	// Unused33 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused33 *string `json:"unused33,omitempty"`
+	// Unused34 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused34 *string `json:"unused34,omitempty"`
+	// Unused35 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused35 *string `json:"unused35,omitempty"`
+	// Unused36 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused36 *string `json:"unused36,omitempty"`
+	// Unused37 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused37 *string `json:"unused37,omitempty"`
+	// Unused38 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused38 *string `json:"unused38,omitempty"`
+	// Unused39 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused39 *string `json:"unused39,omitempty"`
+	// Unused4 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused4 *string `json:"unused4,omitempty"`
+	// Unused40 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused40 *string `json:"unused40,omitempty"`
+	// Unused41 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused41 *string `json:"unused41,omitempty"`
+	// Unused42 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused42 *string `json:"unused42,omitempty"`
+	// Unused43 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused43 *string `json:"unused43,omitempty"`
+	// Unused44 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused44 *string `json:"unused44,omitempty"`
+	// Unused45 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused45 *string `json:"unused45,omitempty"`
+	// Unused46 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused46 *string `json:"unused46,omitempty"`
+	// Unused47 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused47 *string `json:"unused47,omitempty"`
+	// Unused48 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused48 *string `json:"unused48,omitempty"`
+	// Unused49 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused49 *string `json:"unused49,omitempty"`
+	// Unused5 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused5 *string `json:"unused5,omitempty"`
+	// Unused50 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused50 *string `json:"unused50,omitempty"`
+	// Unused51 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused51 *string `json:"unused51,omitempty"`
+	// Unused52 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused52 *string `json:"unused52,omitempty"`
+	// Unused53 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused53 *string `json:"unused53,omitempty"`
+	// Unused54 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused54 *string `json:"unused54,omitempty"`
+	// Unused55 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused55 *string `json:"unused55,omitempty"`
+	// Unused56 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused56 *string `json:"unused56,omitempty"`
+	// Unused57 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused57 *string `json:"unused57,omitempty"`
+	// Unused58 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused58 *string `json:"unused58,omitempty"`
+	// Unused59 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused59 *string `json:"unused59,omitempty"`
+	// Unused6 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused6 *string `json:"unused6,omitempty"`
+	// Unused60 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused60 *string `json:"unused60,omitempty"`
+	// Unused61 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused61 *string `json:"unused61,omitempty"`
+	// Unused62 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused62 *string `json:"unused62,omitempty"`
+	// Unused63 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused63 *string `json:"unused63,omitempty"`
+	// Unused64 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused64 *string `json:"unused64,omitempty"`
+	// Unused65 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused65 *string `json:"unused65,omitempty"`
+	// Unused66 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused66 *string `json:"unused66,omitempty"`
+	// Unused67 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused67 *string `json:"unused67,omitempty"`
+	// Unused68 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused68 *string `json:"unused68,omitempty"`
+	// Unused69 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused69 *string `json:"unused69,omitempty"`
+	// Unused7 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused7 *string `json:"unused7,omitempty"`
+	// Unused70 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused70 *string `json:"unused70,omitempty"`
+	// Unused71 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused71 *string `json:"unused71,omitempty"`
+	// Unused72 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused72 *string `json:"unused72,omitempty"`
+	// Unused73 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused73 *string `json:"unused73,omitempty"`
+	// Unused74 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused74 *string `json:"unused74,omitempty"`
+	// Unused75 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused75 *string `json:"unused75,omitempty"`
+	// Unused76 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused76 *string `json:"unused76,omitempty"`
+	// Unused77 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused77 *string `json:"unused77,omitempty"`
+	// Unused78 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused78 *string `json:"unused78,omitempty"`
+	// Unused79 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused79 *string `json:"unused79,omitempty"`
+	// Unused8 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused8 *string `json:"unused8,omitempty"`
+	// Unused80 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused80 *string `json:"unused80,omitempty"`
+	// Unused81 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused81 *string `json:"unused81,omitempty"`
+	// Unused82 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused82 *string `json:"unused82,omitempty"`
+	// Unused83 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused83 *string `json:"unused83,omitempty"`
+	// Unused84 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused84 *string `json:"unused84,omitempty"`
+	// Unused85 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused85 *string `json:"unused85,omitempty"`
+	// Unused86 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused86 *string `json:"unused86,omitempty"`
+	// Unused87 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused87 *string `json:"unused87,omitempty"`
+	// Unused88 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused88 *string `json:"unused88,omitempty"`
+	// Unused89 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused89 *string `json:"unused89,omitempty"`
+	// Unused9 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused9 *string `json:"unused9,omitempty"`
+	// Unused90 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused90 *string `json:"unused90,omitempty"`
+	// Unused91 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused91 *string `json:"unused91,omitempty"`
+	// Unused92 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused92 *string `json:"unused92,omitempty"`
+	// Unused93 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused93 *string `json:"unused93,omitempty"`
+	// Unused94 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused94 *string `json:"unused94,omitempty"`
+	// Unused95 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused95 *string `json:"unused95,omitempty"`
+	// Unused96 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused96 *string `json:"unused96,omitempty"`
+	// Unused97 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused97 *string `json:"unused97,omitempty"`
+	// Unused98 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused98 *string `json:"unused98,omitempty"`
+	// Unused99 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused99 *string `json:"unused99,omitempty"`
+}
+
+// UpdateRemotesLxcConfig implements Service.UpdateRemotesLxcConfig. PUT /pve/remotes/{remote}/lxc/{vmid}/config.
+func (s *service) UpdateRemotesLxcConfig(ctx context.Context, remote string, vmid string, params *UpdateRemotesLxcConfigParams) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.UpdateRemotesLxcConfig: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/lxc/%s/config", url.PathEscape(remote), url.PathEscape(vmid))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("pve.UpdateRemotesLxcConfig: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("pve.UpdateRemotesLxcConfig: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.UpdateRemotesLxcConfig: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.UpdateRemotesLxcConfig: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
 // ListRemotesLxcFirewall implements Service.ListRemotesLxcFirewall. GET /pve/remotes/{remote}/lxc/{vmid}/firewall.
 func (s *service) ListRemotesLxcFirewall(ctx context.Context, remote string, vmid string) error {
 	if ctx == nil {
@@ -2941,15 +4988,67 @@ func (s *service) ListRemotesLxcPending(ctx context.Context, remote string, vmid
 	return out, nil
 }
 
+// CreateRemotesLxcRebootParams is the request payload for CreateRemotesLxcReboot.
+type CreateRemotesLxcRebootParams struct {
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
+}
+
+// CreateRemotesLxcRebootResponse is the raw JSON returned by POST /pve/remotes/{remote}/lxc/{vmid}/reboot.
+// A remote UPID
+type CreateRemotesLxcRebootResponse = json.RawMessage
+
+// CreateRemotesLxcReboot implements Service.CreateRemotesLxcReboot. POST /pve/remotes/{remote}/lxc/{vmid}/reboot.
+func (s *service) CreateRemotesLxcReboot(ctx context.Context, remote string, vmid string, params *CreateRemotesLxcRebootParams) (*CreateRemotesLxcRebootResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/lxc/%s/reboot", url.PathEscape(remote), url.PathEscape(vmid))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesLxcRebootResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesLxcRebootResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesLxcReboot: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // CreateRemotesLxcRemoteMigrateParams is the request payload for CreateRemotesLxcRemoteMigrate.
 type CreateRemotesLxcRemoteMigrateParams struct {
 	// Bwlimit Override I/O bandwidth limit (in KiB/s).
 	Bwlimit *int64 `json:"bwlimit,omitempty"`
-	// Delete Delete the original VM and related data after successful migration.
+	// Delete Delete the original container and related data after successful migration.
 	Delete *bool `json:"delete,omitempty"`
 	// Node Node name (or 'localhost')
 	Node *string `json:"node,omitempty"`
-	// Online Perform an online migration if the vm is running.
+	// Online Perform an online migration if the container is running.
 	Online *bool `json:"online,omitempty"`
 	// Restart Perform a restart-migration.
 	Restart *bool `json:"restart,omitempty"`
@@ -3476,6 +5575,8 @@ type ListRemotesLxcStatusResponse struct {
 	Tags *string `json:"tags,omitempty"`
 	// Template Determines if the guest is a template.
 	Template *client.PVEBool `json:"template,omitempty"`
+	// Uid Random identifier of the guest, kept across restores and migrations and independent of the VMID.
+	Uid *string `json:"uid,omitempty"`
 	// Uptime Uptime in seconds.
 	Uptime *client.PVEInt `json:"uptime,omitempty"`
 	// Vmid The (unique) ID of the VM.
@@ -3527,6 +5628,8 @@ func (s *service) ListRemotesLxcStatus(ctx context.Context, remote string, vmid 
 type CreateRemotesLxcStopParams struct {
 	// Node Node name (or 'localhost')
 	Node *string `json:"node,omitempty"`
+	// OverruleShutdown Abort active shutdown tasks of the guest before stopping it. Requires Proxmox VE 8.2 or newer, not applicable to guests managed by HA.
+	OverruleShutdown *bool `json:"overrule-shutdown,omitempty"`
 }
 
 // CreateRemotesLxcStopResponse is the raw JSON returned by POST /pve/remotes/{remote}/lxc/{vmid}/stop.
@@ -3775,12 +5878,132 @@ func (s *service) ListRemotesNodesAptChangelog(ctx context.Context, remote strin
 	return out, nil
 }
 
+// ListRemotesNodesAptHistoryParams is the request payload for ListRemotesNodesAptHistory.
+type ListRemotesNodesAptHistoryParams struct {
+	// Limit List at most this many entries.
+	Limit *int64 `json:"limit,omitempty"`
+	// Package Only list entries that changed the package with this name.
+	Package *string `json:"package,omitempty"`
+	// Since Only list entries that started at or after this Unix epoch.
+	Since *int64 `json:"since,omitempty"`
+	// Until Only list entries that started at or before this Unix epoch.
+	Until *int64 `json:"until,omitempty"`
+}
+
+// ListRemotesNodesAptHistoryResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/apt/history.
+// The APT transactions, newest first.
+type ListRemotesNodesAptHistoryResponse []json.RawMessage
+
+// ListRemotesNodesAptHistory implements Service.ListRemotesNodesAptHistory. GET /pve/remotes/{remote}/nodes/{node}/apt/history.
+func (s *service) ListRemotesNodesAptHistory(ctx context.Context, remote string, node string, params *ListRemotesNodesAptHistoryParams) (*ListRemotesNodesAptHistoryResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/apt/history", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptHistoryResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptHistoryResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptHistory: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptInstalledChangelogParams is the request payload for ListRemotesNodesAptInstalledChangelog.
+type ListRemotesNodesAptInstalledChangelogParams struct {
+	// Name Name of the installed package.
+	Name string `json:"name"`
+	// SinceVersion Only list the entries of versions later than this one.
+	SinceVersion *string `json:"since-version,omitempty"`
+	// ToVersion Only list the entries of versions up to including this one.
+	ToVersion *string `json:"to-version,omitempty"`
+}
+
+// ListRemotesNodesAptInstalledChangelogResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/apt/installed-changelog.
+// The changelog entries, usually newest first.
+type ListRemotesNodesAptInstalledChangelogResponse []json.RawMessage
+
+// ListRemotesNodesAptInstalledChangelog implements Service.ListRemotesNodesAptInstalledChangelog. GET /pve/remotes/{remote}/nodes/{node}/apt/installed-changelog.
+func (s *service) ListRemotesNodesAptInstalledChangelog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptInstalledChangelogParams) (*ListRemotesNodesAptInstalledChangelogResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/apt/installed-changelog", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptInstalledChangelogResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptInstalledChangelogResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptInstalledChangelog: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // ListRemotesNodesAptRepositoriesResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/apt/repositories.
+// Result from parsing the APT repository files in /etc/apt/.
 type ListRemotesNodesAptRepositoriesResponse struct {
-	Digest        string            `json:"digest"`
-	Errors        []json.RawMessage `json:"errors"`
-	Files         []json.RawMessage `json:"files"`
-	Infos         []json.RawMessage `json:"infos"`
+	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	Digest string `json:"digest"`
+	// Errors List of problematic files.
+	Errors []json.RawMessage `json:"errors"`
+	// Files List of parsed repository files.
+	Files []json.RawMessage `json:"files"`
+	// Infos List of additional information/warnings about the repositories
+	Infos []json.RawMessage `json:"infos"`
+	// StandardRepos List of standard repositories and their configuration status.
 	StandardRepos []json.RawMessage `json:"standard-repos"`
 }
 
@@ -3809,6 +6032,116 @@ func (s *service) ListRemotesNodesAptRepositories(ctx context.Context, remote st
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("pve.ListRemotesNodesAptRepositories: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptTermlogParams is the request payload for ListRemotesNodesAptTermlog.
+type ListRemotesNodesAptTermlogParams struct {
+	// Format Format of the terminal output of a transaction.
+	Format *string `json:"format,omitempty"`
+	// StartIndex Start index of the transaction, as listed in the APT history.
+	StartIndex *int64 `json:"start-index,omitempty"`
+	// StartTime Start time of the transaction, as listed in the APT history.
+	StartTime int64 `json:"start-time"`
+}
+
+// ListRemotesNodesAptTermlogResponse is the raw JSON returned by GET /pve/remotes/{remote}/nodes/{node}/apt/termlog.
+// The terminal output.
+type ListRemotesNodesAptTermlogResponse = json.RawMessage
+
+// ListRemotesNodesAptTermlog implements Service.ListRemotesNodesAptTermlog. GET /pve/remotes/{remote}/nodes/{node}/apt/termlog.
+func (s *service) ListRemotesNodesAptTermlog(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTermlogParams) (*ListRemotesNodesAptTermlogResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/apt/termlog", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptTermlogResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptTermlogResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTermlog: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesAptTransactionChangelogsParams is the request payload for ListRemotesNodesAptTransactionChangelogs.
+type ListRemotesNodesAptTransactionChangelogsParams struct {
+	// StartIndex Start index of the transaction, as listed in the APT history.
+	StartIndex *int64 `json:"start-index,omitempty"`
+	// StartTime Start time of the transaction, as listed in the APT history.
+	StartTime int64 `json:"start-time"`
+}
+
+// ListRemotesNodesAptTransactionChangelogsResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/apt/transaction-changelogs.
+// The changelog entries, grouped by source package.
+type ListRemotesNodesAptTransactionChangelogsResponse []json.RawMessage
+
+// ListRemotesNodesAptTransactionChangelogs implements Service.ListRemotesNodesAptTransactionChangelogs. GET /pve/remotes/{remote}/nodes/{node}/apt/transaction-changelogs.
+func (s *service) ListRemotesNodesAptTransactionChangelogs(ctx context.Context, remote string, node string, params *ListRemotesNodesAptTransactionChangelogsParams) (*ListRemotesNodesAptTransactionChangelogsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/apt/transaction-changelogs", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptTransactionChangelogsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptTransactionChangelogsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptTransactionChangelogs: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -3881,8 +6214,158 @@ func (s *service) CreateRemotesNodesAptUpdate(ctx context.Context, remote string
 	return out, nil
 }
 
-// ListRemotesNodesConfigResponse is the raw JSON returned by GET /pve/remotes/{remote}/nodes/{node}/config.
-type ListRemotesNodesConfigResponse = json.RawMessage
+// ListRemotesNodesAptUpdateChangelogsResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/apt/update-changelogs.
+// Changelog entries for pending updates, grouped by source package.
+type ListRemotesNodesAptUpdateChangelogsResponse []json.RawMessage
+
+// ListRemotesNodesAptUpdateChangelogs implements Service.ListRemotesNodesAptUpdateChangelogs. GET /pve/remotes/{remote}/nodes/{node}/apt/update-changelogs.
+func (s *service) ListRemotesNodesAptUpdateChangelogs(ctx context.Context, remote string, node string) (*ListRemotesNodesAptUpdateChangelogsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptUpdateChangelogs: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/apt/update-changelogs", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptUpdateChangelogs: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptUpdateChangelogs: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesAptUpdateChangelogsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptUpdateChangelogs: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesAptUpdateChangelogsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesAptUpdateChangelogs: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesCapabilities implements Service.ListRemotesNodesCapabilities. GET /pve/remotes/{remote}/nodes/{node}/capabilities.
+func (s *service) ListRemotesNodesCapabilities(ctx context.Context, remote string, node string) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.ListRemotesNodesCapabilities: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/capabilities", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.ListRemotesNodesCapabilities: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.ListRemotesNodesCapabilities: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// ListRemotesNodesCapabilitiesQemu implements Service.ListRemotesNodesCapabilitiesQemu. GET /pve/remotes/{remote}/nodes/{node}/capabilities/qemu.
+func (s *service) ListRemotesNodesCapabilitiesQemu(ctx context.Context, remote string, node string) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemu: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/capabilities/qemu", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemu: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemu: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// ListRemotesNodesCapabilitiesQemuCpuParams is the request payload for ListRemotesNodesCapabilitiesQemuCpu.
+type ListRemotesNodesCapabilitiesQemuCpuParams struct {
+	// Arch The node's CPU architecture. (for type 'node').
+	Arch *string `json:"arch,omitempty"`
+}
+
+// ListRemotesNodesCapabilitiesQemuCpuResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/capabilities/qemu/cpu.
+// A list of QEMU CPU models supported by the node.
+type ListRemotesNodesCapabilitiesQemuCpuResponse []json.RawMessage
+
+// ListRemotesNodesCapabilitiesQemuCpu implements Service.ListRemotesNodesCapabilitiesQemuCpu. GET /pve/remotes/{remote}/nodes/{node}/capabilities/qemu/cpu.
+func (s *service) ListRemotesNodesCapabilitiesQemuCpu(ctx context.Context, remote string, node string, params *ListRemotesNodesCapabilitiesQemuCpuParams) (*ListRemotesNodesCapabilitiesQemuCpuResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/capabilities/qemu/cpu", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotesNodesCapabilitiesQemuCpuResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: re-marshal data: %w", err)
+	}
+	out := &ListRemotesNodesCapabilitiesQemuCpuResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.ListRemotesNodesCapabilitiesQemuCpu: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotesNodesConfigResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/config.
+// Object.
+type ListRemotesNodesConfigResponse struct {
+	// Acme Node specific ACME settings.
+	Acme *string `json:"acme,omitempty"`
+	// Acmedomain0 ACME domain and validation plugin
+	Acmedomain0 *string `json:"acmedomain0,omitempty"`
+	// Acmedomain1 ACME domain and validation plugin
+	Acmedomain1 *string `json:"acmedomain1,omitempty"`
+	// Acmedomain2 ACME domain and validation plugin
+	Acmedomain2 *string `json:"acmedomain2,omitempty"`
+	// Acmedomain3 ACME domain and validation plugin
+	Acmedomain3 *string `json:"acmedomain3,omitempty"`
+	// Acmedomain4 ACME domain and validation plugin
+	Acmedomain4 *string `json:"acmedomain4,omitempty"`
+	// Acmedomain5 ACME domain and validation plugin
+	Acmedomain5 *string `json:"acmedomain5,omitempty"`
+	// BallooningTarget RAM usage target for ballooning (in percent of total memory)
+	BallooningTarget *client.PVEInt `json:"ballooning-target,omitempty"`
+	// Description Description for the Node. Shown in the web-interface node notes panel. This is saved as comment inside the configuration file.
+	Description *string `json:"description,omitempty"`
+	// Digest Prevent changes if current configuration file has different SHA1 digest. This can be used to prevent concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+	// Location The location of the node. Overrides the default from the datacenter config.
+	Location *string `json:"location,omitempty"`
+	// StartallOnbootDelay Initial delay in seconds, before starting all the Virtual Guests with on-boot enabled.
+	StartallOnbootDelay *client.PVEInt `json:"startall-onboot-delay,omitempty"`
+	// Wakeonlan Node specific wake on LAN settings.
+	Wakeonlan *string `json:"wakeonlan,omitempty"`
+}
 
 // ListRemotesNodesConfig implements Service.ListRemotesNodesConfig. GET /pve/remotes/{remote}/nodes/{node}/config.
 func (s *service) ListRemotesNodesConfig(ctx context.Context, remote string, node string) (*ListRemotesNodesConfigResponse, error) {
@@ -3899,8 +6382,7 @@ func (s *service) ListRemotesNodesConfig(ctx context.Context, remote string, nod
 		return nil, fmt.Errorf("pve.ListRemotesNodesConfig: nil response from client")
 	}
 	if resp.Data == nil {
-		out := ListRemotesNodesConfigResponse{}
-		return &out, nil
+		return nil, fmt.Errorf("pve.ListRemotesNodesConfig: empty data in response (code=%d)", resp.Code)
 	}
 	raw, err := json.Marshal(resp.Data)
 	if err != nil {
@@ -3912,6 +6394,44 @@ func (s *service) ListRemotesNodesConfig(ctx context.Context, remote string, nod
 		return nil, fmt.Errorf("pve.ListRemotesNodesConfig: unmarshal data: %w", err)
 	}
 	return out, nil
+}
+
+// UpdateRemotesNodesConfigParams is the request payload for UpdateRemotesNodesConfig.
+type UpdateRemotesNodesConfigParams struct {
+	// Description The notes of the node, shown as Markdown.
+	Description string `json:"description"`
+	// Digest Prevent changes if the configuration file has a different digest, to avoid overwriting concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+}
+
+// UpdateRemotesNodesConfig implements Service.UpdateRemotesNodesConfig. PUT /pve/remotes/{remote}/nodes/{node}/config.
+func (s *service) UpdateRemotesNodesConfig(ctx context.Context, remote string, node string, params *UpdateRemotesNodesConfigParams) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.UpdateRemotesNodesConfig: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/config", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("pve.UpdateRemotesNodesConfig: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("pve.UpdateRemotesNodesConfig: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.UpdateRemotesNodesConfig: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.UpdateRemotesNodesConfig: nil response from client")
+	}
+	_ = resp
+	return nil
 }
 
 // ListRemotesNodesFirewall implements Service.ListRemotesNodesFirewall. GET /pve/remotes/{remote}/nodes/{node}/firewall.
@@ -4297,15 +6817,8 @@ func (s *service) GetRemotesNodesSdnVnets(ctx context.Context, remote string, no
 }
 
 // ListRemotesNodesSdnVnetsMacVrfResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/sdn/vnets/{vnet}/mac-vrf.
-// Object.
-type ListRemotesNodesSdnVnetsMacVrfResponse struct {
-	// Ip The IP address of the MAC VRF entry.
-	Ip string `json:"ip"`
-	// Mac The MAC address of the MAC VRF entry.
-	Mac string `json:"mac"`
-	// Nexthop The IP address of the nexthop.
-	Nexthop string `json:"nexthop"`
-}
+// The entries of the VNet's MAC-VRF on the node.
+type ListRemotesNodesSdnVnetsMacVrfResponse []json.RawMessage
 
 // ListRemotesNodesSdnVnetsMacVrf implements Service.ListRemotesNodesSdnVnetsMacVrf. GET /pve/remotes/{remote}/nodes/{node}/sdn/vnets/{vnet}/mac-vrf.
 func (s *service) ListRemotesNodesSdnVnetsMacVrf(ctx context.Context, remote string, node string, vnet string) (*ListRemotesNodesSdnVnetsMacVrfResponse, error) {
@@ -4322,7 +6835,8 @@ func (s *service) ListRemotesNodesSdnVnetsMacVrf(ctx context.Context, remote str
 		return nil, fmt.Errorf("pve.ListRemotesNodesSdnVnetsMacVrf: nil response from client")
 	}
 	if resp.Data == nil {
-		return nil, fmt.Errorf("pve.ListRemotesNodesSdnVnetsMacVrf: empty data in response (code=%d)", resp.Code)
+		out := ListRemotesNodesSdnVnetsMacVrfResponse{}
+		return &out, nil
 	}
 	raw, err := json.Marshal(resp.Data)
 	if err != nil {
@@ -4355,17 +6869,8 @@ func (s *service) GetRemotesNodesSdnZones(ctx context.Context, remote string, no
 }
 
 // ListRemotesNodesSdnZonesIpVrfResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/sdn/zones/{zone}/ip-vrf.
-// Object.
-type ListRemotesNodesSdnZonesIpVrfResponse struct {
-	// Ip The CIDR of the route table entry.
-	Ip string `json:"ip"`
-	// Metric This route's metric.
-	Metric client.PVEInt `json:"metric"`
-	// Nexthops A list of nexthops for the route table entry.
-	Nexthops []string `json:"nexthops"`
-	// Protocol The protocol where this route was learned from (e.g. BGP).
-	Protocol string `json:"protocol"`
-}
+// The routes of the zone's IP-VRF on the node.
+type ListRemotesNodesSdnZonesIpVrfResponse []json.RawMessage
 
 // ListRemotesNodesSdnZonesIpVrf implements Service.ListRemotesNodesSdnZonesIpVrf. GET /pve/remotes/{remote}/nodes/{node}/sdn/zones/{zone}/ip-vrf.
 func (s *service) ListRemotesNodesSdnZonesIpVrf(ctx context.Context, remote string, node string, zone string) (*ListRemotesNodesSdnZonesIpVrfResponse, error) {
@@ -4382,7 +6887,8 @@ func (s *service) ListRemotesNodesSdnZonesIpVrf(ctx context.Context, remote stri
 		return nil, fmt.Errorf("pve.ListRemotesNodesSdnZonesIpVrf: nil response from client")
 	}
 	if resp.Data == nil {
-		return nil, fmt.Errorf("pve.ListRemotesNodesSdnZonesIpVrf: empty data in response (code=%d)", resp.Code)
+		out := ListRemotesNodesSdnZonesIpVrfResponse{}
+		return &out, nil
 	}
 	raw, err := json.Marshal(resp.Data)
 	if err != nil {
@@ -4448,6 +6954,42 @@ func (s *service) ListRemotesNodesStatus(ctx context.Context, remote string, nod
 		return nil, fmt.Errorf("pve.ListRemotesNodesStatus: unmarshal data: %w", err)
 	}
 	return out, nil
+}
+
+// CreateRemotesNodesStatusParams is the request payload for CreateRemotesNodesStatus.
+type CreateRemotesNodesStatusParams struct {
+	// Command Node Power command type.
+	Command string `json:"command"`
+}
+
+// CreateRemotesNodesStatus implements Service.CreateRemotesNodesStatus. POST /pve/remotes/{remote}/nodes/{node}/status.
+func (s *service) CreateRemotesNodesStatus(ctx context.Context, remote string, node string, params *CreateRemotesNodesStatusParams) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.CreateRemotesNodesStatus: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/nodes/%s/status", url.PathEscape(remote), url.PathEscape(node))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("pve.CreateRemotesNodesStatus: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("pve.CreateRemotesNodesStatus: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.CreateRemotesNodesStatus: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.CreateRemotesNodesStatus: nil response from client")
+	}
+	_ = resp
+	return nil
 }
 
 // ListRemotesNodesStorageParams is the request payload for ListRemotesNodesStorage.
@@ -4633,19 +7175,32 @@ func (s *service) ListRemotesNodesStorageStatus(ctx context.Context, remote stri
 }
 
 // ListRemotesNodesSubscriptionResponse mirrors the shape returned by GET /pve/remotes/{remote}/nodes/{node}/subscription.
+// Object.
 type ListRemotesNodesSubscriptionResponse struct {
-	Checktime   *client.PVEInt `json:"checktime,omitempty"`
-	Key         *string        `json:"key,omitempty"`
-	Level       *string        `json:"level,omitempty"`
-	Message     *string        `json:"message,omitempty"`
-	Nextduedate *string        `json:"nextduedate,omitempty"`
-	Productname *string        `json:"productname,omitempty"`
-	Regdate     *string        `json:"regdate,omitempty"`
-	Serverid    *string        `json:"serverid,omitempty"`
-	Signature   *string        `json:"signature,omitempty"`
-	Sockets     *client.PVEInt `json:"sockets,omitempty"`
-	Status      string         `json:"status"`
-	Url         *string        `json:"url,omitempty"`
+	// Checktime Timestamp of the last check done.
+	Checktime *client.PVEInt `json:"checktime,omitempty"`
+	// Key The subscription key, if set and permitted to access.
+	Key *string `json:"key,omitempty"`
+	// Level A short code for the subscription level.
+	Level *string `json:"level,omitempty"`
+	// Message A more human readable status message.
+	Message *string `json:"message,omitempty"`
+	// Nextduedate Next due date of the set subscription.
+	Nextduedate *string `json:"nextduedate,omitempty"`
+	// Productname Human readable productname of the set subscription.
+	Productname *string `json:"productname,omitempty"`
+	// Regdate Register date of the set subscription.
+	Regdate *string `json:"regdate,omitempty"`
+	// Serverid The server ID, if permitted to access.
+	Serverid *string `json:"serverid,omitempty"`
+	// Signature Signature for offline keys
+	Signature *string `json:"signature,omitempty"`
+	// Sockets The number of sockets for this host.
+	Sockets *client.PVEInt `json:"sockets,omitempty"`
+	// Status The current subscription status.
+	Status string `json:"status"`
+	// Url URL to the web shop.
+	Url *string `json:"url,omitempty"`
 }
 
 // ListRemotesNodesSubscription implements Service.ListRemotesNodesSubscription. GET /pve/remotes/{remote}/nodes/{node}/subscription.
@@ -5130,21 +7685,21 @@ type ListRemotesQemuConfigResponse struct {
 	// Numa Enable/disable NUMA.
 	Numa *client.PVEBool `json:"numa,omitempty"`
 	// NumaArray0 NUMA topology.
-	NumaArray0 string `json:"numa_array0"`
+	NumaArray0 *string `json:"numa_array0,omitempty"`
 	// NumaArray1 NUMA topology.
-	NumaArray1 string `json:"numa_array1"`
+	NumaArray1 *string `json:"numa_array1,omitempty"`
 	// NumaArray2 NUMA topology.
-	NumaArray2 string `json:"numa_array2"`
+	NumaArray2 *string `json:"numa_array2,omitempty"`
 	// NumaArray3 NUMA topology.
-	NumaArray3 string `json:"numa_array3"`
+	NumaArray3 *string `json:"numa_array3,omitempty"`
 	// NumaArray4 NUMA topology.
-	NumaArray4 string `json:"numa_array4"`
+	NumaArray4 *string `json:"numa_array4,omitempty"`
 	// NumaArray5 NUMA topology.
-	NumaArray5 string `json:"numa_array5"`
+	NumaArray5 *string `json:"numa_array5,omitempty"`
 	// NumaArray6 NUMA topology.
-	NumaArray6 string `json:"numa_array6"`
+	NumaArray6 *string `json:"numa_array6,omitempty"`
 	// NumaArray7 NUMA topology.
-	NumaArray7 string `json:"numa_array7"`
+	NumaArray7 *string `json:"numa_array7,omitempty"`
 	// Onboot Specifies whether a VM will be started during system bootup.
 	Onboot *client.PVEBool `json:"onboot,omitempty"`
 	// Ostype Specify guest operating system.
@@ -5930,6 +8485,1052 @@ func (s *service) ListRemotesQemuConfig(ctx context.Context, remote string, vmid
 	return out, nil
 }
 
+// UpdateRemotesQemuConfigParams is the request payload for UpdateRemotesQemuConfig.
+type UpdateRemotesQemuConfigParams struct {
+	// Acpi Enable/disable ACPI.
+	Acpi *bool `json:"acpi,omitempty"`
+	// Affinity List of host cores used to execute guest processes, for example: 0,5,8-11
+	Affinity *string `json:"affinity,omitempty"`
+	// Agent Enable/disable communication with the QEMU Guest Agent and its properties.
+	Agent *string `json:"agent,omitempty"`
+	// AllowKsm Allow memory pages of this guest to be merged via KSM (Kernel Samepage Merging).
+	AllowKsm *bool `json:"allow-ksm,omitempty"`
+	// AmdSev Secure Encrypted Virtualization (SEV) features by AMD CPUs
+	AmdSev *string `json:"amd-sev,omitempty"`
+	// Arch The node's CPU architecture. (for type 'node').
+	Arch *string `json:"arch,omitempty"`
+	// Args Arbitrary arguments passed to kvm.
+	Args *string `json:"args,omitempty"`
+	// Audio0 Configure a audio device, useful in combination with QXL/Spice.
+	Audio0 *string `json:"audio0,omitempty"`
+	// Autostart Automatic restart after crash (currently ignored).
+	Autostart *bool `json:"autostart,omitempty"`
+	// Balloon Amount of target RAM for the VM in MiB. The balloon driver is enabled by default, unless it is explicitly disabled by setting the value to zero.
+	Balloon *int64 `json:"balloon,omitempty"`
+	// Bios Select BIOS implementation.
+	Bios *string `json:"bios,omitempty"`
+	// Boot Specify guest boot order. Use the 'order=' sub-property as usage with no key or 'legacy=' is deprecated.
+	Boot *string `json:"boot,omitempty"`
+	// Bootdisk Enable booting from specified disk. Deprecated: Use 'boot: order=foo;bar' instead.
+	Bootdisk *string `json:"bootdisk,omitempty"`
+	// Cdrom This is an alias for option -ide2
+	Cdrom *string `json:"cdrom,omitempty"`
+	// Cicustom cloud-init: Specify custom files to replace the automatically generated ones at start.
+	Cicustom *string `json:"cicustom,omitempty"`
+	// Cipassword cloud-init: Password to assign the user. Using this is generally not recommended. Use ssh keys instead. Also note that older cloud-init versions do not support hashed passwords.
+	Cipassword *string `json:"cipassword,omitempty"`
+	// Citype Specifies the cloud-init configuration format. The default depends on the configured operating system type (`ostype`. We use the `nocloud` format for Linux, and `configdrive2` for windows.
+	Citype *string `json:"citype,omitempty"`
+	// Ciupgrade cloud-init: do an automatic package upgrade after the first boot.
+	Ciupgrade *bool `json:"ciupgrade,omitempty"`
+	// Ciuser cloud-init: User name to change ssh keys and password for instead of the image's configured default user.
+	Ciuser *string `json:"ciuser,omitempty"`
+	// Cores The number of cores per socket.
+	Cores *int64 `json:"cores,omitempty"`
+	// Cpu Emulated CPU type.
+	Cpu *string `json:"cpu,omitempty"`
+	// Cpulimit Limit of CPU usage.
+	Cpulimit *float64 `json:"cpulimit,omitempty"`
+	// Cpuunits CPU weight for a VM, will be clamped to [1, 10000] in cgroup v2.
+	Cpuunits *int64 `json:"cpuunits,omitempty"`
+	// Delete A list of settings you want to delete.
+	Delete []string `json:"delete,omitempty"`
+	// Description Description for the VM. Shown in the web-interface VM's summary. This is saved as comment inside the configuration file.
+	Description *string `json:"description,omitempty"`
+	// Digest Prevent changes if current configuration file has different SHA1 digest. This can be used to prevent concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+	// Efidisk0 Configure a disk for storing EFI vars. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Note that SIZE_IN_GiB is ignored here and that the default EFI vars are copied to the volume instead. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Efidisk0 *string `json:"efidisk0,omitempty"`
+	// Force Force physical removal. Without this, we simple remove the disk from the config file and create an additional configuration entry called 'unused[n]', which contains the volume ID. Unlink of unused[n] always cause physical removal.
+	Force *bool `json:"force,omitempty"`
+	// Freeze Freeze CPU at startup (use 'c' monitor command to start execution).
+	Freeze *bool `json:"freeze,omitempty"`
+	// Hookscript Script that will be executed during various steps in the vms lifetime.
+	Hookscript *string `json:"hookscript,omitempty"`
+	// Hostpci0 Map host PCI devices into guest.
+	Hostpci0 *string `json:"hostpci0,omitempty"`
+	// Hostpci1 Map host PCI devices into guest.
+	Hostpci1 *string `json:"hostpci1,omitempty"`
+	// Hostpci10 Map host PCI devices into guest.
+	Hostpci10 *string `json:"hostpci10,omitempty"`
+	// Hostpci11 Map host PCI devices into guest.
+	Hostpci11 *string `json:"hostpci11,omitempty"`
+	// Hostpci12 Map host PCI devices into guest.
+	Hostpci12 *string `json:"hostpci12,omitempty"`
+	// Hostpci13 Map host PCI devices into guest.
+	Hostpci13 *string `json:"hostpci13,omitempty"`
+	// Hostpci14 Map host PCI devices into guest.
+	Hostpci14 *string `json:"hostpci14,omitempty"`
+	// Hostpci15 Map host PCI devices into guest.
+	Hostpci15 *string `json:"hostpci15,omitempty"`
+	// Hostpci2 Map host PCI devices into guest.
+	Hostpci2 *string `json:"hostpci2,omitempty"`
+	// Hostpci3 Map host PCI devices into guest.
+	Hostpci3 *string `json:"hostpci3,omitempty"`
+	// Hostpci4 Map host PCI devices into guest.
+	Hostpci4 *string `json:"hostpci4,omitempty"`
+	// Hostpci5 Map host PCI devices into guest.
+	Hostpci5 *string `json:"hostpci5,omitempty"`
+	// Hostpci6 Map host PCI devices into guest.
+	Hostpci6 *string `json:"hostpci6,omitempty"`
+	// Hostpci7 Map host PCI devices into guest.
+	Hostpci7 *string `json:"hostpci7,omitempty"`
+	// Hostpci8 Map host PCI devices into guest.
+	Hostpci8 *string `json:"hostpci8,omitempty"`
+	// Hostpci9 Map host PCI devices into guest.
+	Hostpci9 *string `json:"hostpci9,omitempty"`
+	// Hotplug Selectively enable hotplug features. This is a comma separated list of hotplug features: 'network', 'disk', 'cpu', 'memory', 'usb' and 'cloudinit'. Use '0' to disable hotplug completely. Using '1' as value is an alias for the default `network,disk,usb`. USB hotplugging is possible for guests with machine version >= 7.1 and ostype l26 or windows > 7.
+	Hotplug *string `json:"hotplug,omitempty"`
+	// Hugepages Enables hugepages memory.  Sets the size of hugepages in MiB. If the value is set to 'any' then 1 GiB hugepages will be used if possible, otherwise the size will fall back to 2 MiB.
+	Hugepages *string `json:"hugepages,omitempty"`
+	// Ide0 Use volume as IDE hard disk or CD-ROM (n is 0 to 3). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Ide0 *string `json:"ide0,omitempty"`
+	// Ide1 Use volume as IDE hard disk or CD-ROM (n is 0 to 3). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Ide1 *string `json:"ide1,omitempty"`
+	// Ide2 Use volume as IDE hard disk or CD-ROM (n is 0 to 3). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Ide2 *string `json:"ide2,omitempty"`
+	// Ide3 Use volume as IDE hard disk or CD-ROM (n is 0 to 3). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Ide3 *string `json:"ide3,omitempty"`
+	// IntelTdx Trusted Domain Extension (TDX) features by Intel CPUs
+	IntelTdx *string `json:"intel-tdx,omitempty"`
+	// Ipconfig0 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig0 *string `json:"ipconfig0,omitempty"`
+	// Ipconfig1 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig1 *string `json:"ipconfig1,omitempty"`
+	// Ipconfig10 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig10 *string `json:"ipconfig10,omitempty"`
+	// Ipconfig11 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig11 *string `json:"ipconfig11,omitempty"`
+	// Ipconfig12 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig12 *string `json:"ipconfig12,omitempty"`
+	// Ipconfig13 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig13 *string `json:"ipconfig13,omitempty"`
+	// Ipconfig14 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig14 *string `json:"ipconfig14,omitempty"`
+	// Ipconfig15 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig15 *string `json:"ipconfig15,omitempty"`
+	// Ipconfig16 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig16 *string `json:"ipconfig16,omitempty"`
+	// Ipconfig17 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig17 *string `json:"ipconfig17,omitempty"`
+	// Ipconfig18 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig18 *string `json:"ipconfig18,omitempty"`
+	// Ipconfig19 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig19 *string `json:"ipconfig19,omitempty"`
+	// Ipconfig2 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig2 *string `json:"ipconfig2,omitempty"`
+	// Ipconfig20 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig20 *string `json:"ipconfig20,omitempty"`
+	// Ipconfig21 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig21 *string `json:"ipconfig21,omitempty"`
+	// Ipconfig22 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig22 *string `json:"ipconfig22,omitempty"`
+	// Ipconfig23 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig23 *string `json:"ipconfig23,omitempty"`
+	// Ipconfig24 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig24 *string `json:"ipconfig24,omitempty"`
+	// Ipconfig25 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig25 *string `json:"ipconfig25,omitempty"`
+	// Ipconfig26 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig26 *string `json:"ipconfig26,omitempty"`
+	// Ipconfig27 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig27 *string `json:"ipconfig27,omitempty"`
+	// Ipconfig28 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig28 *string `json:"ipconfig28,omitempty"`
+	// Ipconfig29 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig29 *string `json:"ipconfig29,omitempty"`
+	// Ipconfig3 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig3 *string `json:"ipconfig3,omitempty"`
+	// Ipconfig30 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig30 *string `json:"ipconfig30,omitempty"`
+	// Ipconfig31 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig31 *string `json:"ipconfig31,omitempty"`
+	// Ipconfig4 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig4 *string `json:"ipconfig4,omitempty"`
+	// Ipconfig5 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig5 *string `json:"ipconfig5,omitempty"`
+	// Ipconfig6 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig6 *string `json:"ipconfig6,omitempty"`
+	// Ipconfig7 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig7 *string `json:"ipconfig7,omitempty"`
+	// Ipconfig8 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig8 *string `json:"ipconfig8,omitempty"`
+	// Ipconfig9 cloud-init: Specify IP addresses and gateways for the corresponding interface.  IP addresses use CIDR notation, gateways are optional but need an IP of the same type specified.  The special string 'dhcp' can be used for IP addresses to use DHCP, in which case no explicit gateway should be provided. For IPv6 the special string 'auto' can be used to use stateless autoconfiguration. This requires cloud-init 19.4 or newer.  If cloud-init is enabled and neither an IPv4 nor an IPv6 address is specified, it defaults to using dhcp on IPv4.
+	Ipconfig9 *string `json:"ipconfig9,omitempty"`
+	// Ivshmem Inter-VM shared memory. Useful for direct communication between VMs, or to the host.
+	Ivshmem *string `json:"ivshmem,omitempty"`
+	// Keephugepages Use together with hugepages. If enabled, hugepages will not not be deleted after VM shutdown and can be used for subsequent starts.
+	Keephugepages *bool `json:"keephugepages,omitempty"`
+	// Keyboard Keyboard layout for VNC server. This option is generally not required and is often better handled from within the guest OS.
+	Keyboard *string `json:"keyboard,omitempty"`
+	// Kvm Enable/disable KVM hardware virtualization.
+	Kvm *bool `json:"kvm,omitempty"`
+	// Localtime Set the real time clock (RTC) to local time. This is enabled by default if the `ostype` indicates a Microsoft Windows OS.
+	Localtime *bool `json:"localtime,omitempty"`
+	// Lock Lock/unlock the VM.
+	Lock *string `json:"lock,omitempty"`
+	// Machine Specify the QEMU machine.
+	Machine *string `json:"machine,omitempty"`
+	// Memory Memory properties.
+	Memory *string `json:"memory,omitempty"`
+	// MigrateDowntime Set maximum tolerated downtime (in seconds) for migrations. Should the migration not be able to converge in the very end, because too much newly dirtied RAM needs to be transferred, the limit will be increased automatically step-by-step until migration can converge. Will be capped to 2000 seconds (maximum in QEMU).
+	MigrateDowntime *float64 `json:"migrate_downtime,omitempty"`
+	// MigrateSpeed Set maximum speed (in MB/s) for migrations. Value 0 is no limit.
+	MigrateSpeed *int64 `json:"migrate_speed,omitempty"`
+	// Name Set a name for the VM. Only used on the configuration web interface.
+	Name *string `json:"name,omitempty"`
+	// Nameserver cloud-init: Sets DNS server IP address for a container. Create will automatically use the setting from the host if neither searchdomain nor nameserver are set.
+	Nameserver []string `json:"nameserver,omitempty"`
+	// Net0 Specify network devices.
+	Net0 *string `json:"net0,omitempty"`
+	// Net1 Specify network devices.
+	Net1 *string `json:"net1,omitempty"`
+	// Net10 Specify network devices.
+	Net10 *string `json:"net10,omitempty"`
+	// Net11 Specify network devices.
+	Net11 *string `json:"net11,omitempty"`
+	// Net12 Specify network devices.
+	Net12 *string `json:"net12,omitempty"`
+	// Net13 Specify network devices.
+	Net13 *string `json:"net13,omitempty"`
+	// Net14 Specify network devices.
+	Net14 *string `json:"net14,omitempty"`
+	// Net15 Specify network devices.
+	Net15 *string `json:"net15,omitempty"`
+	// Net16 Specify network devices.
+	Net16 *string `json:"net16,omitempty"`
+	// Net17 Specify network devices.
+	Net17 *string `json:"net17,omitempty"`
+	// Net18 Specify network devices.
+	Net18 *string `json:"net18,omitempty"`
+	// Net19 Specify network devices.
+	Net19 *string `json:"net19,omitempty"`
+	// Net2 Specify network devices.
+	Net2 *string `json:"net2,omitempty"`
+	// Net20 Specify network devices.
+	Net20 *string `json:"net20,omitempty"`
+	// Net21 Specify network devices.
+	Net21 *string `json:"net21,omitempty"`
+	// Net22 Specify network devices.
+	Net22 *string `json:"net22,omitempty"`
+	// Net23 Specify network devices.
+	Net23 *string `json:"net23,omitempty"`
+	// Net24 Specify network devices.
+	Net24 *string `json:"net24,omitempty"`
+	// Net25 Specify network devices.
+	Net25 *string `json:"net25,omitempty"`
+	// Net26 Specify network devices.
+	Net26 *string `json:"net26,omitempty"`
+	// Net27 Specify network devices.
+	Net27 *string `json:"net27,omitempty"`
+	// Net28 Specify network devices.
+	Net28 *string `json:"net28,omitempty"`
+	// Net29 Specify network devices.
+	Net29 *string `json:"net29,omitempty"`
+	// Net3 Specify network devices.
+	Net3 *string `json:"net3,omitempty"`
+	// Net30 Specify network devices.
+	Net30 *string `json:"net30,omitempty"`
+	// Net31 Specify network devices.
+	Net31 *string `json:"net31,omitempty"`
+	// Net4 Specify network devices.
+	Net4 *string `json:"net4,omitempty"`
+	// Net5 Specify network devices.
+	Net5 *string `json:"net5,omitempty"`
+	// Net6 Specify network devices.
+	Net6 *string `json:"net6,omitempty"`
+	// Net7 Specify network devices.
+	Net7 *string `json:"net7,omitempty"`
+	// Net8 Specify network devices.
+	Net8 *string `json:"net8,omitempty"`
+	// Net9 Specify network devices.
+	Net9 *string `json:"net9,omitempty"`
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
+	// Numa Enable/disable NUMA.
+	Numa *bool `json:"numa,omitempty"`
+	// NumaArray0 NUMA topology.
+	NumaArray0 *string `json:"numa_array0,omitempty"`
+	// NumaArray1 NUMA topology.
+	NumaArray1 *string `json:"numa_array1,omitempty"`
+	// NumaArray2 NUMA topology.
+	NumaArray2 *string `json:"numa_array2,omitempty"`
+	// NumaArray3 NUMA topology.
+	NumaArray3 *string `json:"numa_array3,omitempty"`
+	// NumaArray4 NUMA topology.
+	NumaArray4 *string `json:"numa_array4,omitempty"`
+	// NumaArray5 NUMA topology.
+	NumaArray5 *string `json:"numa_array5,omitempty"`
+	// NumaArray6 NUMA topology.
+	NumaArray6 *string `json:"numa_array6,omitempty"`
+	// NumaArray7 NUMA topology.
+	NumaArray7 *string `json:"numa_array7,omitempty"`
+	// Onboot Specifies whether a VM will be started during system bootup.
+	Onboot *bool `json:"onboot,omitempty"`
+	// Ostype Specify guest operating system.
+	Ostype *string `json:"ostype,omitempty"`
+	// Parallel0 Map host parallel devices (n is 0 to 2).
+	Parallel0 *string `json:"parallel0,omitempty"`
+	// Parallel1 Map host parallel devices (n is 0 to 2).
+	Parallel1 *string `json:"parallel1,omitempty"`
+	// Parallel2 Map host parallel devices (n is 0 to 2).
+	Parallel2 *string `json:"parallel2,omitempty"`
+	// Protection Sets the protection flag of the VM. This will disable the remove VM and remove disk operations.
+	Protection *bool `json:"protection,omitempty"`
+	// Reboot Allow reboot. If set to '0' the VM exit on reboot.
+	Reboot *bool `json:"reboot,omitempty"`
+	// Revert Revert a pending change.
+	Revert []string `json:"revert,omitempty"`
+	// Rng0 Configure a VirtIO-based Random Number Generator.
+	Rng0 *string `json:"rng0,omitempty"`
+	// Sata0 Use volume as SATA hard disk or CD-ROM (n is 0 to 5). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Sata0 *string `json:"sata0,omitempty"`
+	// Sata1 Use volume as SATA hard disk or CD-ROM (n is 0 to 5). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Sata1 *string `json:"sata1,omitempty"`
+	// Sata2 Use volume as SATA hard disk or CD-ROM (n is 0 to 5). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Sata2 *string `json:"sata2,omitempty"`
+	// Sata3 Use volume as SATA hard disk or CD-ROM (n is 0 to 5). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Sata3 *string `json:"sata3,omitempty"`
+	// Sata4 Use volume as SATA hard disk or CD-ROM (n is 0 to 5). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Sata4 *string `json:"sata4,omitempty"`
+	// Sata5 Use volume as SATA hard disk or CD-ROM (n is 0 to 5). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Sata5 *string `json:"sata5,omitempty"`
+	// Scsi0 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi0 *string `json:"scsi0,omitempty"`
+	// Scsi1 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi1 *string `json:"scsi1,omitempty"`
+	// Scsi10 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi10 *string `json:"scsi10,omitempty"`
+	// Scsi11 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi11 *string `json:"scsi11,omitempty"`
+	// Scsi12 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi12 *string `json:"scsi12,omitempty"`
+	// Scsi13 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi13 *string `json:"scsi13,omitempty"`
+	// Scsi14 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi14 *string `json:"scsi14,omitempty"`
+	// Scsi15 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi15 *string `json:"scsi15,omitempty"`
+	// Scsi16 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi16 *string `json:"scsi16,omitempty"`
+	// Scsi17 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi17 *string `json:"scsi17,omitempty"`
+	// Scsi18 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi18 *string `json:"scsi18,omitempty"`
+	// Scsi19 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi19 *string `json:"scsi19,omitempty"`
+	// Scsi2 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi2 *string `json:"scsi2,omitempty"`
+	// Scsi20 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi20 *string `json:"scsi20,omitempty"`
+	// Scsi21 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi21 *string `json:"scsi21,omitempty"`
+	// Scsi22 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi22 *string `json:"scsi22,omitempty"`
+	// Scsi23 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi23 *string `json:"scsi23,omitempty"`
+	// Scsi24 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi24 *string `json:"scsi24,omitempty"`
+	// Scsi25 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi25 *string `json:"scsi25,omitempty"`
+	// Scsi26 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi26 *string `json:"scsi26,omitempty"`
+	// Scsi27 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi27 *string `json:"scsi27,omitempty"`
+	// Scsi28 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi28 *string `json:"scsi28,omitempty"`
+	// Scsi29 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi29 *string `json:"scsi29,omitempty"`
+	// Scsi3 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi3 *string `json:"scsi3,omitempty"`
+	// Scsi30 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi30 *string `json:"scsi30,omitempty"`
+	// Scsi4 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi4 *string `json:"scsi4,omitempty"`
+	// Scsi5 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi5 *string `json:"scsi5,omitempty"`
+	// Scsi6 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi6 *string `json:"scsi6,omitempty"`
+	// Scsi7 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi7 *string `json:"scsi7,omitempty"`
+	// Scsi8 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi8 *string `json:"scsi8,omitempty"`
+	// Scsi9 Use volume as SCSI hard disk or CD-ROM (n is 0 to 30). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Scsi9 *string `json:"scsi9,omitempty"`
+	// Scsihw SCSI controller model
+	Scsihw *string `json:"scsihw,omitempty"`
+	// Searchdomain cloud-init: Sets DNS search domains for a container. Create will automatically use the setting from the host if neither searchdomain nor nameserver are set.
+	Searchdomain *string `json:"searchdomain,omitempty"`
+	// Serial0 Create a serial device inside the VM (n is 0 to 3)
+	Serial0 *string `json:"serial0,omitempty"`
+	// Serial1 Create a serial device inside the VM (n is 0 to 3)
+	Serial1 *string `json:"serial1,omitempty"`
+	// Serial2 Create a serial device inside the VM (n is 0 to 3)
+	Serial2 *string `json:"serial2,omitempty"`
+	// Serial3 Create a serial device inside the VM (n is 0 to 3)
+	Serial3 *string `json:"serial3,omitempty"`
+	// Shares Amount of memory shares for auto-ballooning. The larger the number is, the more memory this VM gets. Number is relative to weights of all other running VMs. Using zero disables auto-ballooning. Auto-ballooning is done by pvestatd.
+	Shares *int64 `json:"shares,omitempty"`
+	// Skiplock Ignore locks - only root is allowed to use this option.
+	Skiplock *bool `json:"skiplock,omitempty"`
+	// Smbios1 Specify SMBIOS type 1 fields.
+	Smbios1 *string `json:"smbios1,omitempty"`
+	// Smp The number of CPUs. Please use option -sockets instead.
+	Smp *int64 `json:"smp,omitempty"`
+	// Sockets The number of CPU sockets.
+	Sockets *int64 `json:"sockets,omitempty"`
+	// SpiceEnhancements Configure additional enhancements for SPICE.
+	SpiceEnhancements *string `json:"spice_enhancements,omitempty"`
+	// Sshkeys cloud-init: Setup public SSH keys (one key per line, OpenSSH format).
+	Sshkeys *string `json:"sshkeys,omitempty"`
+	// Startdate Set the initial date of the real time clock. Valid format for date are:'now' or '2006-06-17T16:01:21' or '2006-06-17'.
+	Startdate *string `json:"startdate,omitempty"`
+	// Startup Startup and shutdown behavior. Order is a non-negative number defining the general startup order. Shutdown in done with reverse ordering. Additionally you can set the 'up' or 'down' delay in seconds, which specifies a delay to wait before the next VM is started or stopped.
+	Startup *string `json:"startup,omitempty"`
+	// Tablet Enable/disable the USB tablet device.
+	Tablet *bool `json:"tablet,omitempty"`
+	// Tags Tags of the VM. This is only meta information.
+	Tags []string `json:"tags,omitempty"`
+	// Tdf Enable/disable time drift fix.
+	Tdf *bool `json:"tdf,omitempty"`
+	// Template Enable/disable Template.
+	Template *bool `json:"template,omitempty"`
+	// Tpmstate0 Configure a Disk for storing TPM state. The format is fixed to 'raw'. Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Note that SIZE_IN_GiB is ignored here and 4 MiB will be used instead. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Tpmstate0 *string `json:"tpmstate0,omitempty"`
+	// Unused0 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused0 *string `json:"unused0,omitempty"`
+	// Unused1 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused1 *string `json:"unused1,omitempty"`
+	// Unused10 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused10 *string `json:"unused10,omitempty"`
+	// Unused100 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused100 *string `json:"unused100,omitempty"`
+	// Unused101 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused101 *string `json:"unused101,omitempty"`
+	// Unused102 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused102 *string `json:"unused102,omitempty"`
+	// Unused103 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused103 *string `json:"unused103,omitempty"`
+	// Unused104 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused104 *string `json:"unused104,omitempty"`
+	// Unused105 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused105 *string `json:"unused105,omitempty"`
+	// Unused106 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused106 *string `json:"unused106,omitempty"`
+	// Unused107 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused107 *string `json:"unused107,omitempty"`
+	// Unused108 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused108 *string `json:"unused108,omitempty"`
+	// Unused109 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused109 *string `json:"unused109,omitempty"`
+	// Unused11 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused11 *string `json:"unused11,omitempty"`
+	// Unused110 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused110 *string `json:"unused110,omitempty"`
+	// Unused111 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused111 *string `json:"unused111,omitempty"`
+	// Unused112 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused112 *string `json:"unused112,omitempty"`
+	// Unused113 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused113 *string `json:"unused113,omitempty"`
+	// Unused114 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused114 *string `json:"unused114,omitempty"`
+	// Unused115 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused115 *string `json:"unused115,omitempty"`
+	// Unused116 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused116 *string `json:"unused116,omitempty"`
+	// Unused117 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused117 *string `json:"unused117,omitempty"`
+	// Unused118 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused118 *string `json:"unused118,omitempty"`
+	// Unused119 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused119 *string `json:"unused119,omitempty"`
+	// Unused12 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused12 *string `json:"unused12,omitempty"`
+	// Unused120 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused120 *string `json:"unused120,omitempty"`
+	// Unused121 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused121 *string `json:"unused121,omitempty"`
+	// Unused122 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused122 *string `json:"unused122,omitempty"`
+	// Unused123 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused123 *string `json:"unused123,omitempty"`
+	// Unused124 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused124 *string `json:"unused124,omitempty"`
+	// Unused125 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused125 *string `json:"unused125,omitempty"`
+	// Unused126 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused126 *string `json:"unused126,omitempty"`
+	// Unused127 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused127 *string `json:"unused127,omitempty"`
+	// Unused128 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused128 *string `json:"unused128,omitempty"`
+	// Unused129 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused129 *string `json:"unused129,omitempty"`
+	// Unused13 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused13 *string `json:"unused13,omitempty"`
+	// Unused130 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused130 *string `json:"unused130,omitempty"`
+	// Unused131 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused131 *string `json:"unused131,omitempty"`
+	// Unused132 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused132 *string `json:"unused132,omitempty"`
+	// Unused133 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused133 *string `json:"unused133,omitempty"`
+	// Unused134 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused134 *string `json:"unused134,omitempty"`
+	// Unused135 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused135 *string `json:"unused135,omitempty"`
+	// Unused136 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused136 *string `json:"unused136,omitempty"`
+	// Unused137 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused137 *string `json:"unused137,omitempty"`
+	// Unused138 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused138 *string `json:"unused138,omitempty"`
+	// Unused139 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused139 *string `json:"unused139,omitempty"`
+	// Unused14 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused14 *string `json:"unused14,omitempty"`
+	// Unused140 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused140 *string `json:"unused140,omitempty"`
+	// Unused141 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused141 *string `json:"unused141,omitempty"`
+	// Unused142 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused142 *string `json:"unused142,omitempty"`
+	// Unused143 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused143 *string `json:"unused143,omitempty"`
+	// Unused144 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused144 *string `json:"unused144,omitempty"`
+	// Unused145 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused145 *string `json:"unused145,omitempty"`
+	// Unused146 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused146 *string `json:"unused146,omitempty"`
+	// Unused147 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused147 *string `json:"unused147,omitempty"`
+	// Unused148 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused148 *string `json:"unused148,omitempty"`
+	// Unused149 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused149 *string `json:"unused149,omitempty"`
+	// Unused15 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused15 *string `json:"unused15,omitempty"`
+	// Unused150 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused150 *string `json:"unused150,omitempty"`
+	// Unused151 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused151 *string `json:"unused151,omitempty"`
+	// Unused152 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused152 *string `json:"unused152,omitempty"`
+	// Unused153 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused153 *string `json:"unused153,omitempty"`
+	// Unused154 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused154 *string `json:"unused154,omitempty"`
+	// Unused155 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused155 *string `json:"unused155,omitempty"`
+	// Unused156 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused156 *string `json:"unused156,omitempty"`
+	// Unused157 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused157 *string `json:"unused157,omitempty"`
+	// Unused158 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused158 *string `json:"unused158,omitempty"`
+	// Unused159 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused159 *string `json:"unused159,omitempty"`
+	// Unused16 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused16 *string `json:"unused16,omitempty"`
+	// Unused160 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused160 *string `json:"unused160,omitempty"`
+	// Unused161 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused161 *string `json:"unused161,omitempty"`
+	// Unused162 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused162 *string `json:"unused162,omitempty"`
+	// Unused163 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused163 *string `json:"unused163,omitempty"`
+	// Unused164 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused164 *string `json:"unused164,omitempty"`
+	// Unused165 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused165 *string `json:"unused165,omitempty"`
+	// Unused166 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused166 *string `json:"unused166,omitempty"`
+	// Unused167 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused167 *string `json:"unused167,omitempty"`
+	// Unused168 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused168 *string `json:"unused168,omitempty"`
+	// Unused169 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused169 *string `json:"unused169,omitempty"`
+	// Unused17 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused17 *string `json:"unused17,omitempty"`
+	// Unused170 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused170 *string `json:"unused170,omitempty"`
+	// Unused171 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused171 *string `json:"unused171,omitempty"`
+	// Unused172 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused172 *string `json:"unused172,omitempty"`
+	// Unused173 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused173 *string `json:"unused173,omitempty"`
+	// Unused174 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused174 *string `json:"unused174,omitempty"`
+	// Unused175 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused175 *string `json:"unused175,omitempty"`
+	// Unused176 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused176 *string `json:"unused176,omitempty"`
+	// Unused177 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused177 *string `json:"unused177,omitempty"`
+	// Unused178 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused178 *string `json:"unused178,omitempty"`
+	// Unused179 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused179 *string `json:"unused179,omitempty"`
+	// Unused18 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused18 *string `json:"unused18,omitempty"`
+	// Unused180 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused180 *string `json:"unused180,omitempty"`
+	// Unused181 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused181 *string `json:"unused181,omitempty"`
+	// Unused182 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused182 *string `json:"unused182,omitempty"`
+	// Unused183 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused183 *string `json:"unused183,omitempty"`
+	// Unused184 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused184 *string `json:"unused184,omitempty"`
+	// Unused185 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused185 *string `json:"unused185,omitempty"`
+	// Unused186 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused186 *string `json:"unused186,omitempty"`
+	// Unused187 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused187 *string `json:"unused187,omitempty"`
+	// Unused188 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused188 *string `json:"unused188,omitempty"`
+	// Unused189 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused189 *string `json:"unused189,omitempty"`
+	// Unused19 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused19 *string `json:"unused19,omitempty"`
+	// Unused190 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused190 *string `json:"unused190,omitempty"`
+	// Unused191 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused191 *string `json:"unused191,omitempty"`
+	// Unused192 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused192 *string `json:"unused192,omitempty"`
+	// Unused193 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused193 *string `json:"unused193,omitempty"`
+	// Unused194 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused194 *string `json:"unused194,omitempty"`
+	// Unused195 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused195 *string `json:"unused195,omitempty"`
+	// Unused196 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused196 *string `json:"unused196,omitempty"`
+	// Unused197 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused197 *string `json:"unused197,omitempty"`
+	// Unused198 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused198 *string `json:"unused198,omitempty"`
+	// Unused199 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused199 *string `json:"unused199,omitempty"`
+	// Unused2 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused2 *string `json:"unused2,omitempty"`
+	// Unused20 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused20 *string `json:"unused20,omitempty"`
+	// Unused200 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused200 *string `json:"unused200,omitempty"`
+	// Unused201 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused201 *string `json:"unused201,omitempty"`
+	// Unused202 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused202 *string `json:"unused202,omitempty"`
+	// Unused203 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused203 *string `json:"unused203,omitempty"`
+	// Unused204 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused204 *string `json:"unused204,omitempty"`
+	// Unused205 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused205 *string `json:"unused205,omitempty"`
+	// Unused206 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused206 *string `json:"unused206,omitempty"`
+	// Unused207 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused207 *string `json:"unused207,omitempty"`
+	// Unused208 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused208 *string `json:"unused208,omitempty"`
+	// Unused209 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused209 *string `json:"unused209,omitempty"`
+	// Unused21 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused21 *string `json:"unused21,omitempty"`
+	// Unused210 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused210 *string `json:"unused210,omitempty"`
+	// Unused211 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused211 *string `json:"unused211,omitempty"`
+	// Unused212 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused212 *string `json:"unused212,omitempty"`
+	// Unused213 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused213 *string `json:"unused213,omitempty"`
+	// Unused214 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused214 *string `json:"unused214,omitempty"`
+	// Unused215 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused215 *string `json:"unused215,omitempty"`
+	// Unused216 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused216 *string `json:"unused216,omitempty"`
+	// Unused217 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused217 *string `json:"unused217,omitempty"`
+	// Unused218 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused218 *string `json:"unused218,omitempty"`
+	// Unused219 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused219 *string `json:"unused219,omitempty"`
+	// Unused22 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused22 *string `json:"unused22,omitempty"`
+	// Unused220 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused220 *string `json:"unused220,omitempty"`
+	// Unused221 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused221 *string `json:"unused221,omitempty"`
+	// Unused222 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused222 *string `json:"unused222,omitempty"`
+	// Unused223 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused223 *string `json:"unused223,omitempty"`
+	// Unused224 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused224 *string `json:"unused224,omitempty"`
+	// Unused225 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused225 *string `json:"unused225,omitempty"`
+	// Unused226 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused226 *string `json:"unused226,omitempty"`
+	// Unused227 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused227 *string `json:"unused227,omitempty"`
+	// Unused228 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused228 *string `json:"unused228,omitempty"`
+	// Unused229 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused229 *string `json:"unused229,omitempty"`
+	// Unused23 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused23 *string `json:"unused23,omitempty"`
+	// Unused230 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused230 *string `json:"unused230,omitempty"`
+	// Unused231 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused231 *string `json:"unused231,omitempty"`
+	// Unused232 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused232 *string `json:"unused232,omitempty"`
+	// Unused233 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused233 *string `json:"unused233,omitempty"`
+	// Unused234 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused234 *string `json:"unused234,omitempty"`
+	// Unused235 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused235 *string `json:"unused235,omitempty"`
+	// Unused236 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused236 *string `json:"unused236,omitempty"`
+	// Unused237 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused237 *string `json:"unused237,omitempty"`
+	// Unused238 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused238 *string `json:"unused238,omitempty"`
+	// Unused239 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused239 *string `json:"unused239,omitempty"`
+	// Unused24 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused24 *string `json:"unused24,omitempty"`
+	// Unused240 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused240 *string `json:"unused240,omitempty"`
+	// Unused241 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused241 *string `json:"unused241,omitempty"`
+	// Unused242 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused242 *string `json:"unused242,omitempty"`
+	// Unused243 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused243 *string `json:"unused243,omitempty"`
+	// Unused244 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused244 *string `json:"unused244,omitempty"`
+	// Unused245 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused245 *string `json:"unused245,omitempty"`
+	// Unused246 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused246 *string `json:"unused246,omitempty"`
+	// Unused247 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused247 *string `json:"unused247,omitempty"`
+	// Unused248 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused248 *string `json:"unused248,omitempty"`
+	// Unused249 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused249 *string `json:"unused249,omitempty"`
+	// Unused25 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused25 *string `json:"unused25,omitempty"`
+	// Unused250 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused250 *string `json:"unused250,omitempty"`
+	// Unused251 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused251 *string `json:"unused251,omitempty"`
+	// Unused252 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused252 *string `json:"unused252,omitempty"`
+	// Unused253 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused253 *string `json:"unused253,omitempty"`
+	// Unused254 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused254 *string `json:"unused254,omitempty"`
+	// Unused255 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused255 *string `json:"unused255,omitempty"`
+	// Unused26 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused26 *string `json:"unused26,omitempty"`
+	// Unused27 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused27 *string `json:"unused27,omitempty"`
+	// Unused28 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused28 *string `json:"unused28,omitempty"`
+	// Unused29 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused29 *string `json:"unused29,omitempty"`
+	// Unused3 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused3 *string `json:"unused3,omitempty"`
+	// Unused30 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused30 *string `json:"unused30,omitempty"`
+	// Unused31 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused31 *string `json:"unused31,omitempty"`
+	// Unused32 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused32 *string `json:"unused32,omitempty"`
+	// Unused33 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused33 *string `json:"unused33,omitempty"`
+	// Unused34 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused34 *string `json:"unused34,omitempty"`
+	// Unused35 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused35 *string `json:"unused35,omitempty"`
+	// Unused36 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused36 *string `json:"unused36,omitempty"`
+	// Unused37 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused37 *string `json:"unused37,omitempty"`
+	// Unused38 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused38 *string `json:"unused38,omitempty"`
+	// Unused39 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused39 *string `json:"unused39,omitempty"`
+	// Unused4 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused4 *string `json:"unused4,omitempty"`
+	// Unused40 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused40 *string `json:"unused40,omitempty"`
+	// Unused41 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused41 *string `json:"unused41,omitempty"`
+	// Unused42 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused42 *string `json:"unused42,omitempty"`
+	// Unused43 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused43 *string `json:"unused43,omitempty"`
+	// Unused44 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused44 *string `json:"unused44,omitempty"`
+	// Unused45 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused45 *string `json:"unused45,omitempty"`
+	// Unused46 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused46 *string `json:"unused46,omitempty"`
+	// Unused47 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused47 *string `json:"unused47,omitempty"`
+	// Unused48 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused48 *string `json:"unused48,omitempty"`
+	// Unused49 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused49 *string `json:"unused49,omitempty"`
+	// Unused5 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused5 *string `json:"unused5,omitempty"`
+	// Unused50 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused50 *string `json:"unused50,omitempty"`
+	// Unused51 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused51 *string `json:"unused51,omitempty"`
+	// Unused52 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused52 *string `json:"unused52,omitempty"`
+	// Unused53 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused53 *string `json:"unused53,omitempty"`
+	// Unused54 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused54 *string `json:"unused54,omitempty"`
+	// Unused55 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused55 *string `json:"unused55,omitempty"`
+	// Unused56 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused56 *string `json:"unused56,omitempty"`
+	// Unused57 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused57 *string `json:"unused57,omitempty"`
+	// Unused58 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused58 *string `json:"unused58,omitempty"`
+	// Unused59 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused59 *string `json:"unused59,omitempty"`
+	// Unused6 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused6 *string `json:"unused6,omitempty"`
+	// Unused60 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused60 *string `json:"unused60,omitempty"`
+	// Unused61 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused61 *string `json:"unused61,omitempty"`
+	// Unused62 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused62 *string `json:"unused62,omitempty"`
+	// Unused63 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused63 *string `json:"unused63,omitempty"`
+	// Unused64 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused64 *string `json:"unused64,omitempty"`
+	// Unused65 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused65 *string `json:"unused65,omitempty"`
+	// Unused66 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused66 *string `json:"unused66,omitempty"`
+	// Unused67 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused67 *string `json:"unused67,omitempty"`
+	// Unused68 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused68 *string `json:"unused68,omitempty"`
+	// Unused69 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused69 *string `json:"unused69,omitempty"`
+	// Unused7 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused7 *string `json:"unused7,omitempty"`
+	// Unused70 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused70 *string `json:"unused70,omitempty"`
+	// Unused71 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused71 *string `json:"unused71,omitempty"`
+	// Unused72 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused72 *string `json:"unused72,omitempty"`
+	// Unused73 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused73 *string `json:"unused73,omitempty"`
+	// Unused74 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused74 *string `json:"unused74,omitempty"`
+	// Unused75 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused75 *string `json:"unused75,omitempty"`
+	// Unused76 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused76 *string `json:"unused76,omitempty"`
+	// Unused77 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused77 *string `json:"unused77,omitempty"`
+	// Unused78 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused78 *string `json:"unused78,omitempty"`
+	// Unused79 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused79 *string `json:"unused79,omitempty"`
+	// Unused8 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused8 *string `json:"unused8,omitempty"`
+	// Unused80 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused80 *string `json:"unused80,omitempty"`
+	// Unused81 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused81 *string `json:"unused81,omitempty"`
+	// Unused82 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused82 *string `json:"unused82,omitempty"`
+	// Unused83 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused83 *string `json:"unused83,omitempty"`
+	// Unused84 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused84 *string `json:"unused84,omitempty"`
+	// Unused85 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused85 *string `json:"unused85,omitempty"`
+	// Unused86 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused86 *string `json:"unused86,omitempty"`
+	// Unused87 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused87 *string `json:"unused87,omitempty"`
+	// Unused88 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused88 *string `json:"unused88,omitempty"`
+	// Unused89 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused89 *string `json:"unused89,omitempty"`
+	// Unused9 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused9 *string `json:"unused9,omitempty"`
+	// Unused90 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused90 *string `json:"unused90,omitempty"`
+	// Unused91 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused91 *string `json:"unused91,omitempty"`
+	// Unused92 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused92 *string `json:"unused92,omitempty"`
+	// Unused93 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused93 *string `json:"unused93,omitempty"`
+	// Unused94 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused94 *string `json:"unused94,omitempty"`
+	// Unused95 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused95 *string `json:"unused95,omitempty"`
+	// Unused96 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused96 *string `json:"unused96,omitempty"`
+	// Unused97 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused97 *string `json:"unused97,omitempty"`
+	// Unused98 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused98 *string `json:"unused98,omitempty"`
+	// Unused99 Reference to unused volumes. This is used internally, and should not be modified manually.
+	Unused99 *string `json:"unused99,omitempty"`
+	// Usb0 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb0 *string `json:"usb0,omitempty"`
+	// Usb1 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb1 *string `json:"usb1,omitempty"`
+	// Usb10 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb10 *string `json:"usb10,omitempty"`
+	// Usb11 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb11 *string `json:"usb11,omitempty"`
+	// Usb12 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb12 *string `json:"usb12,omitempty"`
+	// Usb13 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb13 *string `json:"usb13,omitempty"`
+	// Usb2 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb2 *string `json:"usb2,omitempty"`
+	// Usb3 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb3 *string `json:"usb3,omitempty"`
+	// Usb4 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb4 *string `json:"usb4,omitempty"`
+	// Usb5 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb5 *string `json:"usb5,omitempty"`
+	// Usb6 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb6 *string `json:"usb6,omitempty"`
+	// Usb7 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb7 *string `json:"usb7,omitempty"`
+	// Usb8 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb8 *string `json:"usb8,omitempty"`
+	// Usb9 Configure an USB device (n is 0 to 4, for machine version >= 7.1 and ostype l26 or windows > 7, n can be up to 14).
+	Usb9 *string `json:"usb9,omitempty"`
+	// Vcpus Number of hotplugged vcpus.
+	Vcpus *int64 `json:"vcpus,omitempty"`
+	// Vga Configure the VGA hardware.
+	Vga *string `json:"vga,omitempty"`
+	// Virtio0 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio0 *string `json:"virtio0,omitempty"`
+	// Virtio1 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio1 *string `json:"virtio1,omitempty"`
+	// Virtio10 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio10 *string `json:"virtio10,omitempty"`
+	// Virtio11 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio11 *string `json:"virtio11,omitempty"`
+	// Virtio12 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio12 *string `json:"virtio12,omitempty"`
+	// Virtio13 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio13 *string `json:"virtio13,omitempty"`
+	// Virtio14 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio14 *string `json:"virtio14,omitempty"`
+	// Virtio15 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio15 *string `json:"virtio15,omitempty"`
+	// Virtio2 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio2 *string `json:"virtio2,omitempty"`
+	// Virtio3 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio3 *string `json:"virtio3,omitempty"`
+	// Virtio4 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio4 *string `json:"virtio4,omitempty"`
+	// Virtio5 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio5 *string `json:"virtio5,omitempty"`
+	// Virtio6 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio6 *string `json:"virtio6,omitempty"`
+	// Virtio7 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio7 *string `json:"virtio7,omitempty"`
+	// Virtio8 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio8 *string `json:"virtio8,omitempty"`
+	// Virtio9 Use volume as VIRTIO hard disk (n is 0 to 15). Use the special syntax STORAGE_ID:SIZE_IN_GiB to allocate a new volume. Use STORAGE_ID:0 and the 'import-from' parameter to import from an existing volume.
+	Virtio9 *string `json:"virtio9,omitempty"`
+	// Virtiofs0 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs0 *string `json:"virtiofs0,omitempty"`
+	// Virtiofs1 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs1 *string `json:"virtiofs1,omitempty"`
+	// Virtiofs2 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs2 *string `json:"virtiofs2,omitempty"`
+	// Virtiofs3 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs3 *string `json:"virtiofs3,omitempty"`
+	// Virtiofs4 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs4 *string `json:"virtiofs4,omitempty"`
+	// Virtiofs5 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs5 *string `json:"virtiofs5,omitempty"`
+	// Virtiofs6 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs6 *string `json:"virtiofs6,omitempty"`
+	// Virtiofs7 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs7 *string `json:"virtiofs7,omitempty"`
+	// Virtiofs8 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs8 *string `json:"virtiofs8,omitempty"`
+	// Virtiofs9 Configuration for sharing a directory between host and guest using Virtio-fs.
+	Virtiofs9 *string `json:"virtiofs9,omitempty"`
+	// Vmgenid Set VM Generation ID. Use '1' to autogenerate on create or update, pass '0' to disable explicitly.
+	Vmgenid *string `json:"vmgenid,omitempty"`
+	// Vmstatestorage Default storage for VM state volumes/files.
+	Vmstatestorage *string `json:"vmstatestorage,omitempty"`
+	// Watchdog Create a virtual hardware watchdog device.
+	Watchdog *string `json:"watchdog,omitempty"`
+}
+
+// UpdateRemotesQemuConfig implements Service.UpdateRemotesQemuConfig. PUT /pve/remotes/{remote}/qemu/{vmid}/config.
+func (s *service) UpdateRemotesQemuConfig(ctx context.Context, remote string, vmid string, params *UpdateRemotesQemuConfigParams) error {
+	if ctx == nil {
+		return fmt.Errorf("pve.UpdateRemotesQemuConfig: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/qemu/%s/config", url.PathEscape(remote), url.PathEscape(vmid))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("pve.UpdateRemotesQemuConfig: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("pve.UpdateRemotesQemuConfig: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("pve.UpdateRemotesQemuConfig: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("pve.UpdateRemotesQemuConfig: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
 // ListRemotesQemuFirewall implements Service.ListRemotesQemuFirewall. GET /pve/remotes/{remote}/qemu/{vmid}/firewall.
 func (s *service) ListRemotesQemuFirewall(ctx context.Context, remote string, vmid string) error {
 	if ctx == nil {
@@ -6323,6 +9924,58 @@ func (s *service) ListRemotesQemuPending(ctx context.Context, remote string, vmi
 	return out, nil
 }
 
+// CreateRemotesQemuRebootParams is the request payload for CreateRemotesQemuReboot.
+type CreateRemotesQemuRebootParams struct {
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
+}
+
+// CreateRemotesQemuRebootResponse is the raw JSON returned by POST /pve/remotes/{remote}/qemu/{vmid}/reboot.
+// A remote UPID
+type CreateRemotesQemuRebootResponse = json.RawMessage
+
+// CreateRemotesQemuReboot implements Service.CreateRemotesQemuReboot. POST /pve/remotes/{remote}/qemu/{vmid}/reboot.
+func (s *service) CreateRemotesQemuReboot(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuRebootParams) (*CreateRemotesQemuRebootResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/qemu/%s/reboot", url.PathEscape(remote), url.PathEscape(vmid))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesQemuRebootResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesQemuRebootResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReboot: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // CreateRemotesQemuRemoteMigrateParams is the request payload for CreateRemotesQemuRemoteMigrate.
 type CreateRemotesQemuRemoteMigrateParams struct {
 	// Bwlimit Override I/O bandwidth limit (in KiB/s).
@@ -6387,6 +10040,58 @@ func (s *service) CreateRemotesQemuRemoteMigrate(ctx context.Context, remote str
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("pve.CreateRemotesQemuRemoteMigrate: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRemotesQemuResetParams is the request payload for CreateRemotesQemuReset.
+type CreateRemotesQemuResetParams struct {
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
+}
+
+// CreateRemotesQemuResetResponse is the raw JSON returned by POST /pve/remotes/{remote}/qemu/{vmid}/reset.
+// A remote UPID
+type CreateRemotesQemuResetResponse = json.RawMessage
+
+// CreateRemotesQemuReset implements Service.CreateRemotesQemuReset. POST /pve/remotes/{remote}/qemu/{vmid}/reset.
+func (s *service) CreateRemotesQemuReset(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuResetParams) (*CreateRemotesQemuResetResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReset: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/qemu/%s/reset", url.PathEscape(remote), url.PathEscape(vmid))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesQemuReset: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesQemuReset: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReset: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReset: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesQemuResetResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReset: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesQemuResetResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuReset: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -6924,6 +10629,8 @@ type ListRemotesQemuStatusResponse struct {
 	Tags *string `json:"tags,omitempty"`
 	// Template Determines if the guest is a template.
 	Template *client.PVEBool `json:"template,omitempty"`
+	// Uid Random identifier of the guest, kept across restores and migrations and independent of the VMID.
+	Uid *string `json:"uid,omitempty"`
 	// Uptime Uptime in seconds.
 	Uptime *client.PVEInt `json:"uptime,omitempty"`
 	// Vmid The (unique) ID of the VM.
@@ -6975,6 +10682,8 @@ func (s *service) ListRemotesQemuStatus(ctx context.Context, remote string, vmid
 type CreateRemotesQemuStopParams struct {
 	// Node Node name (or 'localhost')
 	Node *string `json:"node,omitempty"`
+	// OverruleShutdown Abort active shutdown tasks of the guest before stopping it. Requires Proxmox VE 8.2 or newer, not applicable to guests managed by HA.
+	OverruleShutdown *bool `json:"overrule-shutdown,omitempty"`
 }
 
 // CreateRemotesQemuStopResponse is the raw JSON returned by POST /pve/remotes/{remote}/qemu/{vmid}/stop.
@@ -7019,6 +10728,60 @@ func (s *service) CreateRemotesQemuStop(ctx context.Context, remote string, vmid
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("pve.CreateRemotesQemuStop: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRemotesQemuSuspendParams is the request payload for CreateRemotesQemuSuspend.
+type CreateRemotesQemuSuspendParams struct {
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
+	// Todisk Hibernate the VM: save its memory to disk and stop it, instead of pausing it. Starting the VM resumes it. Not possible for VMs managed by HA.
+	Todisk *bool `json:"todisk,omitempty"`
+}
+
+// CreateRemotesQemuSuspendResponse is the raw JSON returned by POST /pve/remotes/{remote}/qemu/{vmid}/suspend.
+// A remote UPID
+type CreateRemotesQemuSuspendResponse = json.RawMessage
+
+// CreateRemotesQemuSuspend implements Service.CreateRemotesQemuSuspend. POST /pve/remotes/{remote}/qemu/{vmid}/suspend.
+func (s *service) CreateRemotesQemuSuspend(ctx context.Context, remote string, vmid string, params *CreateRemotesQemuSuspendParams) (*CreateRemotesQemuSuspendResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/pve/remotes/%s/qemu/%s/suspend", url.PathEscape(remote), url.PathEscape(vmid))
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: nil response from client")
+	}
+	if resp.Data == nil {
+		out := CreateRemotesQemuSuspendResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: re-marshal data: %w", err)
+	}
+	out := &CreateRemotesQemuSuspendResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pve.CreateRemotesQemuSuspend: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -7303,11 +11066,12 @@ type ListRemotesTasksLogParams struct {
 	Download *bool `json:"download,omitempty"`
 	// Limit The amount of lines to read from the tasklog. Setting this parameter to 0 will return all lines until the end of the file.
 	Limit *int64 `json:"limit,omitempty"`
-	// Start Start at this line when reading the tasklog
+	// Start Number of lines to skip when reading the task log.
 	Start *int64 `json:"start,omitempty"`
 }
 
 // ListRemotesTasksLogResponse mirrors the shape returned by GET /pve/remotes/{remote}/tasks/{upid}/log.
+// Array of task log lines
 type ListRemotesTasksLogResponse []json.RawMessage
 
 // ListRemotesTasksLog implements Service.ListRemotesTasksLog. GET /pve/remotes/{remote}/tasks/{upid}/log.
@@ -7425,12 +11189,16 @@ func (s *service) ListRemotesTasksStatus(ctx context.Context, remote string, upi
 }
 
 // ListRemotesUpdatesResponse mirrors the shape returned by GET /pve/remotes/{remote}/updates.
+// Update summary for a single remote.
 type ListRemotesUpdatesResponse struct {
-	// Nodes Map of node name to that node's update summary (number-of-updates, last-refresh, status, optional status-message, optional versions, repository-status).
-	Nodes         json.RawMessage `json:"nodes"`
-	RemoteType    string          `json:"remote-type"`
-	Status        string          `json:"status"`
-	StatusMessage *string         `json:"status-message,omitempty"`
+	// Nodes Map of per-node update summaries
+	Nodes json.RawMessage `json:"nodes"`
+	// RemoteType The type of a remote entry.
+	RemoteType string `json:"remote-type"`
+	// Status Status for the entire remote.
+	Status string `json:"status"`
+	// StatusMessage Status message, e.g. the error when the remote could not be polled at all.
+	StatusMessage *string `json:"status-message,omitempty"`
 }
 
 // ListRemotesUpdates implements Service.ListRemotesUpdates. GET /pve/remotes/{remote}/updates.
@@ -7466,7 +11234,7 @@ func (s *service) ListRemotesUpdates(ctx context.Context, remote string) (*ListR
 type CreateScanParams struct {
 	// Authid Authentication ID
 	Authid string `json:"authid"`
-	// Fingerprint Fingerprint of the target remote.
+	// Fingerprint X509 certificate fingerprint (sha256).
 	Fingerprint *string `json:"fingerprint,omitempty"`
 	// Hostname Hostname (with optional port) of the target remote
 	Hostname string `json:"hostname"`
@@ -7479,6 +11247,10 @@ type CreateScanParams struct {
 type CreateScanResponse struct {
 	// Authid Authentication ID
 	Authid string `json:"authid"`
+	// Disable Whether to disable this remote.
+	Disable *client.PVEBool `json:"disable,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Id Remote ID.
 	Id string `json:"id"`
 	// Nodes A list of cluster node addresses.

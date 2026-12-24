@@ -31,7 +31,7 @@ type Service interface {
 	ListList(ctx context.Context, params *ListListParams) (*ListListResponse, error)
 	// ListLocationInfo GET /resources/location-info
 	// Get the location info of the selected view (or all remotes)
-	ListLocationInfo(ctx context.Context, params *ListLocationInfoParams) error
+	ListLocationInfo(ctx context.Context, params *ListLocationInfoParams) (*ListLocationInfoResponse, error)
 	// ListStatus GET /resources/status
 	// Return the amount of configured/seen resources by type
 	ListStatus(ctx context.Context, params *ListStatusParams) (*ListStatusResponse, error)
@@ -39,7 +39,7 @@ type Service interface {
 	// Returns the subscription status of the remotes
 	ListSubscription(ctx context.Context, params *ListSubscriptionParams) (*ListSubscriptionResponse, error)
 	// ListTopEntities GET /resources/top-entities
-	// Returns the top X entities regarding the chosen type
+	// Return the top resources for each selected ranking. Guest I/O rankings always use daily history, regardless of the requested timeframe.
 	ListTopEntities(ctx context.Context, params *ListTopEntitiesParams) (*ListTopEntitiesResponse, error)
 }
 
@@ -77,11 +77,13 @@ func (s *service) ListResources(ctx context.Context) error {
 
 // ListListParams is the request payload for ListList.
 type ListListParams struct {
-	// MaxAge Maximum age (in seconds) of cached remote resources.
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+	// MaxAge Maximum age (in seconds) of cached remote resources. While refreshing a remote takes longer than a few seconds, its older resources are returned, unless this is 0.
 	MaxAge *int64 `json:"max-age,omitempty"`
 	// ResourceType Type of a PDM resource.
 	ResourceType *string `json:"resource-type,omitempty"`
-	// Search Search term to filter for, uses special syntax e.g. <TODO>
+	// Search Search terms to filter resources and remotes by, separated by spaces. A term is either a value matched against names and IDs, or `category:value` with one of the categories `type`, `network-type`, `name`, `id`, `status`, `template`, `remote`, `remote-type`, `property`, `node`, `tag`, `pool`, `lock` (config lock), `ha` (HA state) or `view`. The values of `name`, `id`, `remote`, `node`, `tag` and `pool` match as a substring, those of `type`, `network-type`, `status`, `lock` and `ha` as a prefix, both ignoring case. Terms prefixed with `+` must all match. If there are terms without the prefix, at least one of them must match too. A `view:<id>` term selects a view like the `view` parameter. A `folder:<path>` term selects a subtree like the `folder` parameter. Only one scope can be selected.
 	Search *string `json:"search,omitempty"`
 	// View View name.
 	View *string `json:"view,omitempty"`
@@ -141,53 +143,99 @@ type ListLocationInfoParams struct {
 	View *string `json:"view,omitempty"`
 }
 
+// ListLocationInfoResponse is the raw JSON returned by GET /resources/location-info.
+// Map of remote name to its cached location information.
+type ListLocationInfoResponse = json.RawMessage
+
 // ListLocationInfo implements Service.ListLocationInfo. GET /resources/location-info.
-func (s *service) ListLocationInfo(ctx context.Context, params *ListLocationInfoParams) error {
+func (s *service) ListLocationInfo(ctx context.Context, params *ListLocationInfoParams) (*ListLocationInfoResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("resources.ListLocationInfo: ctx must not be nil")
+		return nil, fmt.Errorf("resources.ListLocationInfo: ctx must not be nil")
 	}
 	path := "/resources/location-info"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("resources.ListLocationInfo: marshal params: %w", err)
+			return nil, fmt.Errorf("resources.ListLocationInfo: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("resources.ListLocationInfo: decode params: %w", err)
+			return nil, fmt.Errorf("resources.ListLocationInfo: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("resources.ListLocationInfo: %w", err)
+		return nil, fmt.Errorf("resources.ListLocationInfo: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("resources.ListLocationInfo: nil response from client")
+		return nil, fmt.Errorf("resources.ListLocationInfo: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListLocationInfoResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("resources.ListLocationInfo: re-marshal data: %w", err)
+	}
+	out := &ListLocationInfoResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("resources.ListLocationInfo: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListStatusParams is the request payload for ListStatus.
 type ListStatusParams struct {
-	// MaxAge Maximum age (in seconds) of cached remote resources.
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+	// MaxAge Maximum age (in seconds) of cached remote resources. While refreshing a remote takes longer than a few seconds, its older resources are returned, unless this is 0.
 	MaxAge *int64 `json:"max-age,omitempty"`
 	// View View name.
 	View *string `json:"view,omitempty"`
 }
 
 // ListStatusResponse mirrors the shape returned by GET /resources/status.
-// Resource API response
+// Describes the status of seen resources
 type ListStatusResponse struct {
-	// Error Any error that occurred when querying remote resources
-	Error *string `json:"error,omitempty"`
-	// Remote Remote ID.
-	Remote string `json:"remote"`
-	// Resources Array of resources found at this remote.
-	Resources []json.RawMessage `json:"resources"`
+	// FailedRemotes Amount of remotes that returned an error during querying
+	FailedRemotes client.PVEInt `json:"failed_remotes"`
+	// FailedRemotesList List of the failed remotes including type and error
+	FailedRemotesList []json.RawMessage `json:"failed_remotes_list,omitempty"`
+	// Lxc Amount of guests in certain states
+	Lxc json.RawMessage `json:"lxc"`
+	// PbsCpuStats Statistics for CPU utilization
+	PbsCpuStats json.RawMessage `json:"pbs_cpu_stats"`
+	// PbsDatastores Amount of Proxmox Backup Server datastores with certain state
+	PbsDatastores json.RawMessage `json:"pbs_datastores"`
+	// PbsMemoryStats Memory usage information.
+	PbsMemoryStats json.RawMessage `json:"pbs_memory_stats"`
+	// PbsNodes Amount of nodes in certain states
+	PbsNodes json.RawMessage `json:"pbs_nodes"`
+	// PbsStorageStats Storage space usage information.
+	PbsStorageStats json.RawMessage `json:"pbs_storage_stats"`
+	// PveCpuStats Statistics for CPU utilization
+	PveCpuStats json.RawMessage `json:"pve_cpu_stats"`
+	// PveMemoryStats Memory usage information.
+	PveMemoryStats json.RawMessage `json:"pve_memory_stats"`
+	// PveNodes Amount of nodes in certain states
+	PveNodes json.RawMessage `json:"pve_nodes"`
+	// PveStorageStats Storage space usage information.
+	PveStorageStats json.RawMessage `json:"pve_storage_stats"`
+	// Qemu Amount of guests in certain states
+	Qemu json.RawMessage `json:"qemu"`
+	// RemoteList List of remote info
+	RemoteList []json.RawMessage `json:"remote-list,omitempty"`
+	// Remotes Amount of configured remotes
+	Remotes client.PVEInt `json:"remotes"`
+	// SdnZones Amount of SDN zones in certain states
+	SdnZones json.RawMessage `json:"sdn_zones"`
+	// Storages Amount of storages in certain states
+	Storages json.RawMessage `json:"storages"`
 }
 
 // ListStatus implements Service.ListStatus. GET /resources/status.
@@ -235,7 +283,7 @@ func (s *service) ListStatus(ctx context.Context, params *ListStatusParams) (*Li
 type ListSubscriptionParams struct {
 	// MaxAge Maximum age (in seconds) of cached remote subscription state.
 	MaxAge *int64 `json:"max-age,omitempty"`
-	// Verbose If true, includes subscription information per node (with enough privileges)
+	// Verbose If true, includes subscription information per node. Subscription keys are only included with the `Resource.Audit` privilege on `/resource/{remote}`.
 	Verbose *bool `json:"verbose,omitempty"`
 	// View View name.
 	View *string `json:"view,omitempty"`
@@ -289,6 +337,8 @@ func (s *service) ListSubscription(ctx context.Context, params *ListSubscription
 
 // ListTopEntitiesParams is the request payload for ListTopEntities.
 type ListTopEntitiesParams struct {
+	// LeaderboardType Only calculate these lists. Without it, guest-cpu, node-cpu and node-memory are calculated.
+	LeaderboardType []string `json:"leaderboard-type,omitempty"`
 	// Timeframe RRD time frame
 	Timeframe *string `json:"timeframe,omitempty"`
 	// View View name.
@@ -296,14 +346,20 @@ type ListTopEntitiesParams struct {
 }
 
 // ListTopEntitiesResponse mirrors the shape returned by GET /resources/top-entities.
-// Contains a list for "top entities" for Guest-CPU, Node-CPU and Node-Memory
+// The lists of the resources with the highest usage, in ascending order of their usage.
 type ListTopEntitiesResponse struct {
 	// GuestCpu The top entries for Guest CPU
 	GuestCpu []json.RawMessage `json:"guest-cpu"`
+	// GuestIo Selected guest byte-rate rankings, with one day of history.
+	GuestIo []json.RawMessage `json:"guest-io,omitempty"`
+	// GuestMemory The top entries for Guest Memory
+	GuestMemory []json.RawMessage `json:"guest-memory,omitempty"`
 	// NodeCpu The top entries for Node CPU
 	NodeCpu []json.RawMessage `json:"node-cpu"`
 	// NodeMemory The top entries for Node Memory
 	NodeMemory []json.RawMessage `json:"node-memory"`
+	// StorageUsage The top entries for the usage of storages and datastores
+	StorageUsage []json.RawMessage `json:"storage-usage,omitempty"`
 }
 
 // ListTopEntities implements Service.ListTopEntities. GET /resources/top-entities.

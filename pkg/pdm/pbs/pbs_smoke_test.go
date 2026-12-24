@@ -384,6 +384,45 @@ func TestGenerated_Pbs_Methods(t *testing.T) {
 			t.Errorf("ListRemotesNodesAptChangelog: expected error for nil context, got nil")
 		}
 	})
+	t.Run("ListRemotesNodesAptHistory", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptHistory(ctx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptHistoryParams{})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptHistory: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptHistory: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pbs/remotes/sample-remote/nodes/sample-node/apt/history")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptHistory(nilCtx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptHistoryParams{}); err == nil {
+			t.Errorf("ListRemotesNodesAptHistory: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptInstalledChangelog", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptInstalledChangelog(ctx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptInstalledChangelogParams{Name: "sample-name"})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptInstalledChangelog: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptInstalledChangelog: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pbs/remotes/sample-remote/nodes/sample-node/apt/installed-changelog")
+		assertParamValue(t, got.query, "name", "sample-name")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptInstalledChangelog(nilCtx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptInstalledChangelogParams{Name: "sample-name"}); err == nil {
+			t.Errorf("ListRemotesNodesAptInstalledChangelog: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListRemotesNodesAptRepositories", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -401,6 +440,46 @@ func TestGenerated_Pbs_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListRemotesNodesAptRepositories(nilCtx, "sample-remote", "sample-node"); err == nil {
 			t.Errorf("ListRemotesNodesAptRepositories: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptTermlog", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptTermlog(ctx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptTermlogParams{StartTime: 42})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptTermlog: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptTermlog: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pbs/remotes/sample-remote/nodes/sample-node/apt/termlog")
+		assertParamValue(t, got.query, "start-time", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptTermlog(nilCtx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptTermlogParams{StartTime: 42}); err == nil {
+			t.Errorf("ListRemotesNodesAptTermlog: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptTransactionChangelogs", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptTransactionChangelogs(ctx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptTransactionChangelogsParams{StartTime: 42})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptTransactionChangelogs: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptTransactionChangelogs: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pbs/remotes/sample-remote/nodes/sample-node/apt/transaction-changelogs")
+		assertParamValue(t, got.query, "start-time", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptTransactionChangelogs(nilCtx, "sample-remote", "sample-node", &pbs.ListRemotesNodesAptTransactionChangelogsParams{StartTime: 42}); err == nil {
+			t.Errorf("ListRemotesNodesAptTransactionChangelogs: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesNodesAptUpdate", func(t *testing.T) {
@@ -439,6 +518,25 @@ func TestGenerated_Pbs_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.CreateRemotesNodesAptUpdate(nilCtx, "sample-remote", "sample-node"); err == nil {
 			t.Errorf("CreateRemotesNodesAptUpdate: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptUpdateChangelogs", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptUpdateChangelogs(ctx, "sample-remote", "sample-node")
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptUpdateChangelogs: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptUpdateChangelogs: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pbs/remotes/sample-remote/nodes/sample-node/apt/update-changelogs")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptUpdateChangelogs(nilCtx, "sample-remote", "sample-node"); err == nil {
+			t.Errorf("ListRemotesNodesAptUpdateChangelogs: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesNodesSubscription", func(t *testing.T) {
@@ -497,6 +595,25 @@ func TestGenerated_Pbs_Methods(t *testing.T) {
 			t.Errorf("ListRemotesNodesVncwebsocket: expected error for nil context, got nil")
 		}
 	})
+	t.Run("ListRemotesResources", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesResources(ctx, "sample-remote", &pbs.ListRemotesResourcesParams{})
+		if err != nil {
+			t.Fatalf("ListRemotesResources: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesResources: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pbs/remotes/sample-remote/resources")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesResources(nilCtx, "sample-remote", &pbs.ListRemotesResourcesParams{}); err == nil {
+			t.Errorf("ListRemotesResources: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListRemotesRrddata", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
@@ -535,6 +652,23 @@ func TestGenerated_Pbs_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListRemotesStatus(nilCtx, "sample-remote"); err == nil {
 			t.Errorf("ListRemotesStatus: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesStatus", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.CreateRemotesStatus(ctx, "sample-remote", &pbs.CreateRemotesStatusParams{Command: "sample-command"})
+		if err != nil {
+			t.Fatalf("CreateRemotesStatus: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pbs/remotes/sample-remote/status")
+		assertParamValue(t, got.form, "command", "sample-command")
+
+		var nilCtx context.Context
+		if err := svc.CreateRemotesStatus(nilCtx, "sample-remote", &pbs.CreateRemotesStatusParams{Command: "sample-command"}); err == nil {
+			t.Errorf("CreateRemotesStatus: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesTasks", func(t *testing.T) {

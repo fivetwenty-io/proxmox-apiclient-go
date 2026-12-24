@@ -47,6 +47,12 @@ type Service interface {
 	// CreateOpenidLogin POST /access/openid/login
 	// Get a new ticket as an HttpOnly cookie. Supports tickets via cookies.
 	CreateOpenidLogin(ctx context.Context, params *CreateOpenidLoginParams) (*CreateOpenidLoginResponse, error)
+	// UpdatePassword PUT /access/password
+	// Change the password of a user.
+	UpdatePassword(ctx context.Context, params *UpdatePasswordParams) error
+	// ListPermissionProjection GET /access/permission-projection
+	// Return the effective permission projection for this ticket session.
+	ListPermissionProjection(ctx context.Context) (*ListPermissionProjectionResponse, error)
 	// ListPermissions GET /access/permissions
 	// List permissions of given or currently authenticated user / API token.  Optionally limited to specific path.
 	ListPermissions(ctx context.Context, params *ListPermissionsParams) (*ListPermissionsResponse, error)
@@ -57,7 +63,7 @@ type Service interface {
 	// List user TFA configuration.
 	ListTfa(ctx context.Context) (*ListTfaResponse, error)
 	// GetTfa GET /access/tfa/{userid}
-	// Add a TOTP secret to the user.
+	// List the TFA entries of a user.
 	GetTfa(ctx context.Context, userid string) (*GetTfaResponse, error)
 	// CreateTfa POST /access/tfa/{userid}
 	// Add a TFA entry to the user.
@@ -466,6 +472,84 @@ func (s *service) CreateOpenidLogin(ctx context.Context, params *CreateOpenidLog
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("access.CreateOpenidLogin: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// UpdatePasswordParams is the request payload for UpdatePassword.
+type UpdatePasswordParams struct {
+	// ConfirmationPassword Current password of the calling user, required unless that is root@pam.
+	ConfirmationPassword *string `json:"confirmation-password,omitempty"`
+	// Password User Password.
+	Password string `json:"password"`
+	// Userid User ID
+	Userid string `json:"userid"`
+}
+
+// UpdatePassword implements Service.UpdatePassword. PUT /access/password.
+func (s *service) UpdatePassword(ctx context.Context, params *UpdatePasswordParams) error {
+	if ctx == nil {
+		return fmt.Errorf("access.UpdatePassword: ctx must not be nil")
+	}
+	path := "/access/password"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("access.UpdatePassword: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("access.UpdatePassword: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("access.UpdatePassword: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("access.UpdatePassword: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// ListPermissionProjectionResponse mirrors the shape returned by GET /access/permission-projection.
+// Effective privileges of the authenticated ticket session, without ACL entries or role names.
+type ListPermissionProjectionResponse struct {
+	// Paths Canonical path to exact, child and subtree masks.
+	Paths json.RawMessage `json:"paths"`
+	// Unavailable Sources whose dependent privileges are missing from the paths.
+	Unavailable []string `json:"unavailable,omitempty"`
+}
+
+// ListPermissionProjection implements Service.ListPermissionProjection. GET /access/permission-projection.
+func (s *service) ListPermissionProjection(ctx context.Context) (*ListPermissionProjectionResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("access.ListPermissionProjection: ctx must not be nil")
+	}
+	path := "/access/permission-projection"
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("access.ListPermissionProjection: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("access.ListPermissionProjection: nil response from client")
+	}
+	if resp.Data == nil {
+		return nil, fmt.Errorf("access.ListPermissionProjection: empty data in response (code=%d)", resp.Code)
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("access.ListPermissionProjection: re-marshal data: %w", err)
+	}
+	out := &ListPermissionProjectionResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("access.ListPermissionProjection: unmarshal data: %w", err)
 	}
 	return out, nil
 }

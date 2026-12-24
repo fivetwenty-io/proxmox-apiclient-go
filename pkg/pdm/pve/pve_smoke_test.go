@@ -185,7 +185,7 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 	t.Run("ListFirewallStatus", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		resp, err := svc.ListFirewallStatus(ctx)
+		resp, err := svc.ListFirewallStatus(ctx, &pve.ListFirewallStatusParams{})
 		if err != nil {
 			t.Fatalf("ListFirewallStatus: unexpected error: %v", err)
 		}
@@ -197,7 +197,7 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		assertRequestLine(t, got, "GET", "/api2/json/pve/firewall/status")
 
 		var nilCtx context.Context
-		if _, err := svc.ListFirewallStatus(nilCtx); err == nil {
+		if _, err := svc.ListFirewallStatus(nilCtx, &pve.ListFirewallStatusParams{}); err == nil {
 			t.Errorf("ListFirewallStatus: expected error for nil context, got nil")
 		}
 	})
@@ -271,6 +271,119 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if err := svc.GetRemotes(nilCtx, "sample-remote"); err == nil {
 			t.Errorf("GetRemotes: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesBulkAction", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.ListRemotesBulkAction(ctx, "sample-remote")
+		if err != nil {
+			t.Fatalf("ListRemotesBulkAction: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/bulk-action")
+
+		var nilCtx context.Context
+		if err := svc.ListRemotesBulkAction(nilCtx, "sample-remote"); err == nil {
+			t.Errorf("ListRemotesBulkAction: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesBulkActionGuest", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.ListRemotesBulkActionGuest(ctx, "sample-remote")
+		if err != nil {
+			t.Fatalf("ListRemotesBulkActionGuest: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/bulk-action/guest")
+
+		var nilCtx context.Context
+		if err := svc.ListRemotesBulkActionGuest(nilCtx, "sample-remote"); err == nil {
+			t.Errorf("ListRemotesBulkActionGuest: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesBulkActionGuestHibernate", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesBulkActionGuestHibernate(ctx, "sample-remote", &pve.CreateRemotesBulkActionGuestHibernateParams{Vms: []int64{42}})
+		if err != nil {
+			t.Fatalf("CreateRemotesBulkActionGuestHibernate: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesBulkActionGuestHibernate: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/bulk-action/guest/hibernate")
+		assertParamValue(t, got.form, "vms", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesBulkActionGuestHibernate(nilCtx, "sample-remote", &pve.CreateRemotesBulkActionGuestHibernateParams{Vms: []int64{42}}); err == nil {
+			t.Errorf("CreateRemotesBulkActionGuestHibernate: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesBulkActionGuestMigrate", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesBulkActionGuestMigrate(ctx, "sample-remote", &pve.CreateRemotesBulkActionGuestMigrateParams{Target: "sample-target", Vms: []int64{42}})
+		if err != nil {
+			t.Fatalf("CreateRemotesBulkActionGuestMigrate: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesBulkActionGuestMigrate: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/bulk-action/guest/migrate")
+		assertParamValue(t, got.form, "target", "sample-target")
+		assertParamValue(t, got.form, "vms", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesBulkActionGuestMigrate(nilCtx, "sample-remote", &pve.CreateRemotesBulkActionGuestMigrateParams{Target: "sample-target", Vms: []int64{42}}); err == nil {
+			t.Errorf("CreateRemotesBulkActionGuestMigrate: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesBulkActionGuestShutdown", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesBulkActionGuestShutdown(ctx, "sample-remote", &pve.CreateRemotesBulkActionGuestShutdownParams{Vms: []int64{42}})
+		if err != nil {
+			t.Fatalf("CreateRemotesBulkActionGuestShutdown: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesBulkActionGuestShutdown: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/bulk-action/guest/shutdown")
+		assertParamValue(t, got.form, "vms", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesBulkActionGuestShutdown(nilCtx, "sample-remote", &pve.CreateRemotesBulkActionGuestShutdownParams{Vms: []int64{42}}); err == nil {
+			t.Errorf("CreateRemotesBulkActionGuestShutdown: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesBulkActionGuestStart", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesBulkActionGuestStart(ctx, "sample-remote", &pve.CreateRemotesBulkActionGuestStartParams{Vms: []int64{42}})
+		if err != nil {
+			t.Fatalf("CreateRemotesBulkActionGuestStart: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesBulkActionGuestStart: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/bulk-action/guest/start")
+		assertParamValue(t, got.form, "vms", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesBulkActionGuestStart(nilCtx, "sample-remote", &pve.CreateRemotesBulkActionGuestStartParams{Vms: []int64{42}}); err == nil {
+			t.Errorf("CreateRemotesBulkActionGuestStart: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesClusterNextid", func(t *testing.T) {
@@ -455,6 +568,22 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 			t.Errorf("ListRemotesLxcConfig: expected error for nil context, got nil")
 		}
 	})
+	t.Run("UpdateRemotesLxcConfig", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.UpdateRemotesLxcConfig(ctx, "sample-remote", "sample-vmid", &pve.UpdateRemotesLxcConfigParams{})
+		if err != nil {
+			t.Fatalf("UpdateRemotesLxcConfig: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/pve/remotes/sample-remote/lxc/sample-vmid/config")
+
+		var nilCtx context.Context
+		if err := svc.UpdateRemotesLxcConfig(nilCtx, "sample-remote", "sample-vmid", &pve.UpdateRemotesLxcConfigParams{}); err == nil {
+			t.Errorf("UpdateRemotesLxcConfig: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListRemotesLxcFirewall", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -562,6 +691,25 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListRemotesLxcPending(nilCtx, "sample-remote", "sample-vmid", &pve.ListRemotesLxcPendingParams{}); err == nil {
 			t.Errorf("ListRemotesLxcPending: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesLxcReboot", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesLxcReboot(ctx, "sample-remote", "sample-vmid", &pve.CreateRemotesLxcRebootParams{})
+		if err != nil {
+			t.Fatalf("CreateRemotesLxcReboot: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesLxcReboot: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/lxc/sample-vmid/reboot")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesLxcReboot(nilCtx, "sample-remote", "sample-vmid", &pve.CreateRemotesLxcRebootParams{}); err == nil {
+			t.Errorf("CreateRemotesLxcReboot: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateRemotesLxcRemoteMigrate", func(t *testing.T) {
@@ -884,6 +1032,45 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 			t.Errorf("ListRemotesNodesAptChangelog: expected error for nil context, got nil")
 		}
 	})
+	t.Run("ListRemotesNodesAptHistory", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptHistory(ctx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptHistoryParams{})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptHistory: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptHistory: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/apt/history")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptHistory(nilCtx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptHistoryParams{}); err == nil {
+			t.Errorf("ListRemotesNodesAptHistory: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptInstalledChangelog", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptInstalledChangelog(ctx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptInstalledChangelogParams{Name: "sample-name"})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptInstalledChangelog: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptInstalledChangelog: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/apt/installed-changelog")
+		assertParamValue(t, got.query, "name", "sample-name")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptInstalledChangelog(nilCtx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptInstalledChangelogParams{Name: "sample-name"}); err == nil {
+			t.Errorf("ListRemotesNodesAptInstalledChangelog: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListRemotesNodesAptRepositories", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -901,6 +1088,46 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListRemotesNodesAptRepositories(nilCtx, "sample-remote", "sample-node"); err == nil {
 			t.Errorf("ListRemotesNodesAptRepositories: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptTermlog", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptTermlog(ctx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptTermlogParams{StartTime: 42})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptTermlog: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptTermlog: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/apt/termlog")
+		assertParamValue(t, got.query, "start-time", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptTermlog(nilCtx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptTermlogParams{StartTime: 42}); err == nil {
+			t.Errorf("ListRemotesNodesAptTermlog: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesAptTransactionChangelogs", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptTransactionChangelogs(ctx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptTransactionChangelogsParams{StartTime: 42})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptTransactionChangelogs: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptTransactionChangelogs: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/apt/transaction-changelogs")
+		assertParamValue(t, got.query, "start-time", "42")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptTransactionChangelogs(nilCtx, "sample-remote", "sample-node", &pve.ListRemotesNodesAptTransactionChangelogsParams{StartTime: 42}); err == nil {
+			t.Errorf("ListRemotesNodesAptTransactionChangelogs: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesNodesAptUpdate", func(t *testing.T) {
@@ -941,6 +1168,76 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 			t.Errorf("CreateRemotesNodesAptUpdate: expected error for nil context, got nil")
 		}
 	})
+	t.Run("ListRemotesNodesAptUpdateChangelogs", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesAptUpdateChangelogs(ctx, "sample-remote", "sample-node")
+		if err != nil {
+			t.Fatalf("ListRemotesNodesAptUpdateChangelogs: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesAptUpdateChangelogs: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/apt/update-changelogs")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesAptUpdateChangelogs(nilCtx, "sample-remote", "sample-node"); err == nil {
+			t.Errorf("ListRemotesNodesAptUpdateChangelogs: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesCapabilities", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.ListRemotesNodesCapabilities(ctx, "sample-remote", "sample-node")
+		if err != nil {
+			t.Fatalf("ListRemotesNodesCapabilities: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/capabilities")
+
+		var nilCtx context.Context
+		if err := svc.ListRemotesNodesCapabilities(nilCtx, "sample-remote", "sample-node"); err == nil {
+			t.Errorf("ListRemotesNodesCapabilities: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesCapabilitiesQemu", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.ListRemotesNodesCapabilitiesQemu(ctx, "sample-remote", "sample-node")
+		if err != nil {
+			t.Fatalf("ListRemotesNodesCapabilitiesQemu: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/capabilities/qemu")
+
+		var nilCtx context.Context
+		if err := svc.ListRemotesNodesCapabilitiesQemu(nilCtx, "sample-remote", "sample-node"); err == nil {
+			t.Errorf("ListRemotesNodesCapabilitiesQemu: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListRemotesNodesCapabilitiesQemuCpu", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListRemotesNodesCapabilitiesQemuCpu(ctx, "sample-remote", "sample-node", &pve.ListRemotesNodesCapabilitiesQemuCpuParams{})
+		if err != nil {
+			t.Fatalf("ListRemotesNodesCapabilitiesQemuCpu: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRemotesNodesCapabilitiesQemuCpu: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/capabilities/qemu/cpu")
+
+		var nilCtx context.Context
+		if _, err := svc.ListRemotesNodesCapabilitiesQemuCpu(nilCtx, "sample-remote", "sample-node", &pve.ListRemotesNodesCapabilitiesQemuCpuParams{}); err == nil {
+			t.Errorf("ListRemotesNodesCapabilitiesQemuCpu: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListRemotesNodesConfig", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -958,6 +1255,23 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListRemotesNodesConfig(nilCtx, "sample-remote", "sample-node"); err == nil {
 			t.Errorf("ListRemotesNodesConfig: expected error for nil context, got nil")
+		}
+	})
+	t.Run("UpdateRemotesNodesConfig", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.UpdateRemotesNodesConfig(ctx, "sample-remote", "sample-node", &pve.UpdateRemotesNodesConfigParams{Description: "sample-description"})
+		if err != nil {
+			t.Fatalf("UpdateRemotesNodesConfig: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/config")
+		assertParamValue(t, got.form, "description", "sample-description")
+
+		var nilCtx context.Context
+		if err := svc.UpdateRemotesNodesConfig(nilCtx, "sample-remote", "sample-node", &pve.UpdateRemotesNodesConfigParams{Description: "sample-description"}); err == nil {
+			t.Errorf("UpdateRemotesNodesConfig: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesNodesFirewall", func(t *testing.T) {
@@ -1122,7 +1436,7 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		}
 	})
 	t.Run("ListRemotesNodesSdnVnetsMacVrf", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
 		resp, err := svc.ListRemotesNodesSdnVnetsMacVrf(ctx, "sample-remote", "sample-node", "sample-vnet")
 		if err != nil {
@@ -1157,7 +1471,7 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		}
 	})
 	t.Run("ListRemotesNodesSdnZonesIpVrf", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
 		resp, err := svc.ListRemotesNodesSdnZonesIpVrf(ctx, "sample-remote", "sample-node", "sample-zone")
 		if err != nil {
@@ -1192,6 +1506,23 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListRemotesNodesStatus(nilCtx, "sample-remote", "sample-node"); err == nil {
 			t.Errorf("ListRemotesNodesStatus: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesNodesStatus", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.CreateRemotesNodesStatus(ctx, "sample-remote", "sample-node", &pve.CreateRemotesNodesStatusParams{Command: "sample-command"})
+		if err != nil {
+			t.Fatalf("CreateRemotesNodesStatus: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/nodes/sample-node/status")
+		assertParamValue(t, got.form, "command", "sample-command")
+
+		var nilCtx context.Context
+		if err := svc.CreateRemotesNodesStatus(nilCtx, "sample-remote", "sample-node", &pve.CreateRemotesNodesStatusParams{Command: "sample-command"}); err == nil {
+			t.Errorf("CreateRemotesNodesStatus: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListRemotesNodesStorage", func(t *testing.T) {
@@ -1399,6 +1730,22 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 			t.Errorf("ListRemotesQemuConfig: expected error for nil context, got nil")
 		}
 	})
+	t.Run("UpdateRemotesQemuConfig", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.UpdateRemotesQemuConfig(ctx, "sample-remote", "sample-vmid", &pve.UpdateRemotesQemuConfigParams{})
+		if err != nil {
+			t.Fatalf("UpdateRemotesQemuConfig: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/pve/remotes/sample-remote/qemu/sample-vmid/config")
+
+		var nilCtx context.Context
+		if err := svc.UpdateRemotesQemuConfig(nilCtx, "sample-remote", "sample-vmid", &pve.UpdateRemotesQemuConfigParams{}); err == nil {
+			t.Errorf("UpdateRemotesQemuConfig: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListRemotesQemuFirewall", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -1527,6 +1874,25 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 			t.Errorf("ListRemotesQemuPending: expected error for nil context, got nil")
 		}
 	})
+	t.Run("CreateRemotesQemuReboot", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesQemuReboot(ctx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuRebootParams{})
+		if err != nil {
+			t.Fatalf("CreateRemotesQemuReboot: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesQemuReboot: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/qemu/sample-vmid/reboot")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesQemuReboot(nilCtx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuRebootParams{}); err == nil {
+			t.Errorf("CreateRemotesQemuReboot: expected error for nil context, got nil")
+		}
+	})
 	t.Run("CreateRemotesQemuRemoteMigrate", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
@@ -1547,6 +1913,25 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.CreateRemotesQemuRemoteMigrate(nilCtx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuRemoteMigrateParams{Target: "sample-target", TargetBridge: []string{"sample-target-bridge"}, TargetStorage: []string{"sample-target-storage"}}); err == nil {
 			t.Errorf("CreateRemotesQemuRemoteMigrate: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesQemuReset", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesQemuReset(ctx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuResetParams{})
+		if err != nil {
+			t.Fatalf("CreateRemotesQemuReset: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesQemuReset: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/qemu/sample-vmid/reset")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesQemuReset(nilCtx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuResetParams{}); err == nil {
+			t.Errorf("CreateRemotesQemuReset: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateRemotesQemuResume", func(t *testing.T) {
@@ -1756,6 +2141,25 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.CreateRemotesQemuStop(nilCtx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuStopParams{}); err == nil {
 			t.Errorf("CreateRemotesQemuStop: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateRemotesQemuSuspend", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.CreateRemotesQemuSuspend(ctx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuSuspendParams{})
+		if err != nil {
+			t.Fatalf("CreateRemotesQemuSuspend: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemotesQemuSuspend: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/pve/remotes/sample-remote/qemu/sample-vmid/suspend")
+
+		var nilCtx context.Context
+		if _, err := svc.CreateRemotesQemuSuspend(nilCtx, "sample-remote", "sample-vmid", &pve.CreateRemotesQemuSuspendParams{}); err == nil {
+			t.Errorf("CreateRemotesQemuSuspend: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateRemotesQemuTermproxy", func(t *testing.T) {

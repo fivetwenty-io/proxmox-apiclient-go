@@ -169,7 +169,7 @@ func TestGenerated_Ceph_Methods(t *testing.T) {
 	t.Run("ListClusters", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		resp, err := svc.ListClusters(ctx)
+		resp, err := svc.ListClusters(ctx, &ceph.ListClustersParams{})
 		if err != nil {
 			t.Fatalf("ListClusters: unexpected error: %v", err)
 		}
@@ -181,7 +181,7 @@ func TestGenerated_Ceph_Methods(t *testing.T) {
 		assertRequestLine(t, got, "GET", "/api2/json/ceph/clusters")
 
 		var nilCtx context.Context
-		if _, err := svc.ListClusters(nilCtx); err == nil {
+		if _, err := svc.ListClusters(nilCtx, &ceph.ListClustersParams{}); err == nil {
 			t.Errorf("ListClusters: expected error for nil context, got nil")
 		}
 	})
@@ -218,6 +218,25 @@ func TestGenerated_Ceph_Methods(t *testing.T) {
 		var nilCtx context.Context
 		if _, err := svc.ListClustersFlags(nilCtx, "sample-cluster"); err == nil {
 			t.Errorf("ListClustersFlags: expected error for nil context, got nil")
+		}
+	})
+	t.Run("UpdateClustersFlags", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.UpdateClustersFlags(ctx, "sample-cluster", &ceph.UpdateClustersFlagsParams{})
+		if err != nil {
+			t.Fatalf("UpdateClustersFlags: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("UpdateClustersFlags: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/ceph/clusters/sample-cluster/flags")
+
+		var nilCtx context.Context
+		if _, err := svc.UpdateClustersFlags(nilCtx, "sample-cluster", &ceph.UpdateClustersFlagsParams{}); err == nil {
+			t.Errorf("UpdateClustersFlags: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListClustersFs", func(t *testing.T) {
@@ -315,6 +334,54 @@ func TestGenerated_Ceph_Methods(t *testing.T) {
 			t.Errorf("ListClustersOsdTree: expected error for nil context, got nil")
 		}
 	})
+	t.Run("GetClustersOsd", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.GetClustersOsd(ctx, "sample-cluster", "sample-osdid")
+		if err != nil {
+			t.Fatalf("GetClustersOsd: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/ceph/clusters/sample-cluster/osd/sample-osdid")
+
+		var nilCtx context.Context
+		if err := svc.GetClustersOsd(nilCtx, "sample-cluster", "sample-osdid"); err == nil {
+			t.Errorf("GetClustersOsd: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateClustersOsdIn", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.CreateClustersOsdIn(ctx, "sample-cluster", "sample-osdid")
+		if err != nil {
+			t.Fatalf("CreateClustersOsdIn: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/ceph/clusters/sample-cluster/osd/sample-osdid/in")
+
+		var nilCtx context.Context
+		if err := svc.CreateClustersOsdIn(nilCtx, "sample-cluster", "sample-osdid"); err == nil {
+			t.Errorf("CreateClustersOsdIn: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateClustersOsdOut", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.CreateClustersOsdOut(ctx, "sample-cluster", "sample-osdid")
+		if err != nil {
+			t.Fatalf("CreateClustersOsdOut: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/ceph/clusters/sample-cluster/osd/sample-osdid/out")
+
+		var nilCtx context.Context
+		if err := svc.CreateClustersOsdOut(nilCtx, "sample-cluster", "sample-osdid"); err == nil {
+			t.Errorf("CreateClustersOsdOut: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListClustersPools", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
@@ -378,6 +445,22 @@ func TestGenerated_Ceph_Methods(t *testing.T) {
 		err := svc.ListCeph(ctx)
 		if err == nil {
 			t.Fatalf("ListCeph: expected error on 500 response, got nil")
+		}
+	})
+	t.Run("ErrorPath_PUT", func(t *testing.T) {
+		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
+
+		_, err := svc.UpdateClustersFlags(ctx, "sample-cluster", &ceph.UpdateClustersFlagsParams{})
+		if err == nil {
+			t.Fatalf("UpdateClustersFlags: expected error on 500 response, got nil")
+		}
+	})
+	t.Run("ErrorPath_POST", func(t *testing.T) {
+		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
+
+		err := svc.CreateClustersOsdIn(ctx, "sample-cluster", "sample-osdid")
+		if err == nil {
+			t.Fatalf("CreateClustersOsdIn: expected error on 500 response, got nil")
 		}
 	})
 }

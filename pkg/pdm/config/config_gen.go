@@ -114,7 +114,7 @@ type Service interface {
 	// Update an ACME account.
 	UpdateAcmeAccount(ctx context.Context, name string, params *UpdateAcmeAccountParams) (*UpdateAcmeAccountResponse, error)
 	// ListAcmeChallengeSchema GET /config/acme/challenge-schema
-	// Get named known ACME directory endpoints.
+	// Get the schemas of the ACME challenge plugins.
 	ListAcmeChallengeSchema(ctx context.Context) (*ListAcmeChallengeSchemaResponse, error)
 	// ListAcmeDirectories GET /config/acme/directories
 	// Get named known ACME directory endpoints.
@@ -129,7 +129,7 @@ type Service interface {
 	// Delete an ACME plugin configuration.
 	DeleteAcmePlugins(ctx context.Context, id string) error
 	// GetAcmePlugins GET /config/acme/plugins/{id}
-	// List ACME challenge plugins.
+	// Get an ACME plugin configuration.
 	GetAcmePlugins(ctx context.Context, id string) (*GetAcmePluginsResponse, error)
 	// UpdateAcmePlugins PUT /config/acme/plugins/{id}
 	// Update an ACME plugin configuration.
@@ -143,6 +143,24 @@ type Service interface {
 	// UpdateCertificate PUT /config/certificate
 	// Update the node configuration
 	UpdateCertificate(ctx context.Context, params *UpdateCertificateParams) error
+	// DeleteFolders DELETE /config/folders
+	// Remove an empty remote folder, its permission entries, and its notes.
+	DeleteFolders(ctx context.Context, params *DeleteFoldersParams) error
+	// ListFolders GET /config/folders
+	// List remote folders, or read one.
+	ListFolders(ctx context.Context, params *ListFoldersParams) (*ListFoldersResponse, error)
+	// CreateFolders POST /config/folders
+	// Create a remote folder, at the top level or in an existing folder.
+	CreateFolders(ctx context.Context, params *CreateFoldersParams) error
+	// UpdateFolders PUT /config/folders
+	// Update the comment of a remote folder, or move remotes into it. Moving is refused if the access control list changed since `acl-digest`, or if the remote placements changed since `remotes-digest`, against which the caller reviewed the moves.
+	UpdateFolders(ctx context.Context, params *UpdateFoldersParams) error
+	// ListFoldersNotes GET /config/folders/notes
+	// Read folder notes.
+	ListFoldersNotes(ctx context.Context, params *ListFoldersNotesParams) (*ListFoldersNotesResponse, error)
+	// UpdateFoldersNotes PUT /config/folders/notes
+	// Replace the folder notes if they have not changed since they were read.
+	UpdateFoldersNotes(ctx context.Context, params *UpdateFoldersNotesParams) error
 	// ListNotes GET /config/notes
 	// Get notes.
 	ListNotes(ctx context.Context) (*ListNotesResponse, error)
@@ -1991,6 +2009,276 @@ func (s *service) UpdateCertificate(ctx context.Context, params *UpdateCertifica
 	return nil
 }
 
+// DeleteFoldersParams is the request payload for DeleteFolders.
+type DeleteFoldersParams struct {
+	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder string `json:"folder"`
+}
+
+// DeleteFolders implements Service.DeleteFolders. DELETE /config/folders.
+func (s *service) DeleteFolders(ctx context.Context, params *DeleteFoldersParams) error {
+	if ctx == nil {
+		return fmt.Errorf("config.DeleteFolders: ctx must not be nil")
+	}
+	path := "/config/folders"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("config.DeleteFolders: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("config.DeleteFolders: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.DeleteRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("config.DeleteFolders: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("config.DeleteFolders: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// ListFoldersParams is the request payload for ListFolders.
+type ListFoldersParams struct {
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+}
+
+// ListFoldersResponse mirrors the shape returned by GET /config/folders.
+// Readable folders and the parents that lead to them, or the requested one.
+type ListFoldersResponse []json.RawMessage
+
+// ListFolders implements Service.ListFolders. GET /config/folders.
+func (s *service) ListFolders(ctx context.Context, params *ListFoldersParams) (*ListFoldersResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("config.ListFolders: ctx must not be nil")
+	}
+	path := "/config/folders"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("config.ListFolders: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("config.ListFolders: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListFolders: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("config.ListFolders: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListFoldersResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListFolders: re-marshal data: %w", err)
+	}
+	out := &ListFoldersResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListFolders: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// CreateFoldersParams is the request payload for CreateFolders.
+type CreateFoldersParams struct {
+	// Comment Comment.
+	Comment *string `json:"comment,omitempty"`
+	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder string `json:"folder"`
+}
+
+// CreateFolders implements Service.CreateFolders. POST /config/folders.
+func (s *service) CreateFolders(ctx context.Context, params *CreateFoldersParams) error {
+	if ctx == nil {
+		return fmt.Errorf("config.CreateFolders: ctx must not be nil")
+	}
+	path := "/config/folders"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("config.CreateFolders: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("config.CreateFolders: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PostRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("config.CreateFolders: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("config.CreateFolders: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// UpdateFoldersParams is the request payload for UpdateFolders.
+type UpdateFoldersParams struct {
+	// AclDigest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	AclDigest *string `json:"acl-digest,omitempty"`
+	// Comment Comment.
+	Comment *string `json:"comment,omitempty"`
+	// Delete Properties to clear.
+	Delete []string `json:"delete,omitempty"`
+	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	Digest *string `json:"digest,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder string `json:"folder"`
+	// Remotes Remotes to move into the folder, all or none.
+	Remotes []string `json:"remotes,omitempty"`
+	// RemotesDigest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	RemotesDigest *string `json:"remotes-digest,omitempty"`
+}
+
+// UpdateFolders implements Service.UpdateFolders. PUT /config/folders.
+func (s *service) UpdateFolders(ctx context.Context, params *UpdateFoldersParams) error {
+	if ctx == nil {
+		return fmt.Errorf("config.UpdateFolders: ctx must not be nil")
+	}
+	path := "/config/folders"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("config.UpdateFolders: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("config.UpdateFolders: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("config.UpdateFolders: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("config.UpdateFolders: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
+// ListFoldersNotesParams is the request payload for ListFoldersNotes.
+type ListFoldersNotesParams struct {
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder string `json:"folder"`
+}
+
+// ListFoldersNotesResponse is the raw JSON returned by GET /config/folders/notes.
+// Folder notes in Markdown format.
+type ListFoldersNotesResponse = json.RawMessage
+
+// ListFoldersNotes implements Service.ListFoldersNotes. GET /config/folders/notes.
+func (s *service) ListFoldersNotes(ctx context.Context, params *ListFoldersNotesParams) (*ListFoldersNotesResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("config.ListFoldersNotes: ctx must not be nil")
+	}
+	path := "/config/folders/notes"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("config.ListFoldersNotes: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("config.ListFoldersNotes: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListFoldersNotes: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("config.ListFoldersNotes: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListFoldersNotesResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListFoldersNotes: re-marshal data: %w", err)
+	}
+	out := &ListFoldersNotesResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListFoldersNotes: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// UpdateFoldersNotesParams is the request payload for UpdateFoldersNotes.
+type UpdateFoldersNotesParams struct {
+	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	Digest string `json:"digest"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder string `json:"folder"`
+	// Notes New folder notes in Markdown format.
+	Notes string `json:"notes"`
+}
+
+// UpdateFoldersNotes implements Service.UpdateFoldersNotes. PUT /config/folders/notes.
+func (s *service) UpdateFoldersNotes(ctx context.Context, params *UpdateFoldersNotesParams) error {
+	if ctx == nil {
+		return fmt.Errorf("config.UpdateFoldersNotes: ctx must not be nil")
+	}
+	path := "/config/folders/notes"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return fmt.Errorf("config.UpdateFoldersNotes: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return fmt.Errorf("config.UpdateFoldersNotes: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.PutRawCtx(ctx, path, body)
+	if err != nil {
+		return fmt.Errorf("config.UpdateFoldersNotes: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("config.UpdateFoldersNotes: nil response from client")
+	}
+	_ = resp
+	return nil
+}
+
 // ListNotesResponse is the raw JSON returned by GET /config/notes.
 // Notes, utf8 encoded markdown file.
 type ListNotesResponse = json.RawMessage
@@ -2099,6 +2387,8 @@ func (s *service) ListViews(ctx context.Context) (*ListViewsResponse, error) {
 
 // CreateViewsParams is the request payload for CreateViews.
 type CreateViewsParams struct {
+	// Comment Comment.
+	Comment *string `json:"comment,omitempty"`
 	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
 	Digest *string `json:"digest,omitempty"`
 	// Exclude List of filter rules.
@@ -2111,6 +2401,8 @@ type CreateViewsParams struct {
 	IncludeAll *bool `json:"include-all,omitempty"`
 	// Layout The configured layout, encoded as json
 	Layout *string `json:"layout,omitempty"`
+	// SourceFolder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	SourceFolder *string `json:"source-folder,omitempty"`
 }
 
 // CreateViews implements Service.CreateViews. POST /config/views.
@@ -2182,6 +2474,8 @@ func (s *service) DeleteViews(ctx context.Context, id string, params *DeleteView
 // GetViewsResponse mirrors the shape returned by GET /config/views/{id}.
 // View definition
 type GetViewsResponse struct {
+	// Comment Comment.
+	Comment *string `json:"comment,omitempty"`
 	// Exclude List of filter rules.
 	Exclude []string `json:"exclude,omitempty"`
 	// Id View name.
@@ -2192,6 +2486,8 @@ type GetViewsResponse struct {
 	IncludeAll *client.PVEBool `json:"include-all,omitempty"`
 	// Layout The configured layout, encoded as json
 	Layout *string `json:"layout,omitempty"`
+	// SourceFolder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	SourceFolder *string `json:"source-folder,omitempty"`
 }
 
 // GetViews implements Service.GetViews. GET /config/views/{id}.
@@ -2225,6 +2521,8 @@ func (s *service) GetViews(ctx context.Context, id string) (*GetViewsResponse, e
 
 // UpdateViewsParams is the request payload for UpdateViews.
 type UpdateViewsParams struct {
+	// Comment Comment.
+	Comment *string `json:"comment,omitempty"`
 	// Delete List of properties to delete.
 	Delete []string `json:"delete,omitempty"`
 	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
@@ -2237,6 +2535,8 @@ type UpdateViewsParams struct {
 	IncludeAll *bool `json:"include-all,omitempty"`
 	// Layout The configured layout, encoded as json
 	Layout *string `json:"layout,omitempty"`
+	// SourceFolder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	SourceFolder *string `json:"source-folder,omitempty"`
 }
 
 // UpdateViews implements Service.UpdateViews. PUT /config/views/{id}.

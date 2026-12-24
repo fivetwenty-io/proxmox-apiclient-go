@@ -250,26 +250,6 @@ var dialects = map[string]*dialectConfig{
 // isOptional).
 var schemaOptional = json.RawMessage("1") //nolint:gochecknoglobals // immutable literal reused across override schemas
 
-// aptRepositoriesSchema mirrors the "returns" shape both PVE's and PBS's
-// own GET /nodes/{node}/apt/repositories declare — identical top-level
-// properties in both _data/apidoc.json and _data/pbs-apidoc.json — reused
-// below for both PDM remote-proxy variants of the endpoint. Nested item
-// shapes are left as bare objects: goTypeFor collapses array-of-object
-// item types to json.RawMessage regardless of how much of the nested
-// shape is spelled out, so there is nothing to gain by transcribing it.
-//
-//nolint:gochecknoglobals // hand-authored override schema, read-only after init
-var aptRepositoriesSchema = &schema{
-	Type: schemaTypeObject,
-	Properties: map[string]*schema{
-		"digest":         {Type: schemaTypeString},
-		"errors":         {Type: schemaTypeArray, Items: &schema{Type: schemaTypeObject}},
-		"files":          {Type: schemaTypeArray, Items: &schema{Type: schemaTypeObject}},
-		"infos":          {Type: schemaTypeArray, Items: &schema{Type: schemaTypeObject}},
-		"standard-repos": {Type: schemaTypeArray, Items: &schema{Type: schemaTypeObject}},
-	},
-}
-
 // pendingItemsSchema mirrors PVE's GET /nodes/{node}/qemu/{vmid}/pending
 // and GET /nodes/{node}/lxc/{vmid}/pending (identical shape for both guest
 // types): an array of pending-change descriptors.
@@ -288,36 +268,10 @@ var pendingItemsSchema = &schema{
 	},
 }
 
-// subscriptionInfoSchema mirrors PVE's GET /nodes/{node}/subscription — the
-// correct shape for the PDM remote-proxy subscription endpoint, which
-// today wrongly carries a copy of the node-status schema (see
-// pdmReturnsOverrides).
-//
-//nolint:gochecknoglobals // hand-authored override schema, read-only after init
-var subscriptionInfoSchema = &schema{
-	Type: schemaTypeObject,
-	Properties: map[string]*schema{
-		"status":      {Type: schemaTypeString},
-		"key":         {Type: schemaTypeString, Optional: schemaOptional},
-		"level":       {Type: schemaTypeString, Optional: schemaOptional},
-		"message":     {Type: schemaTypeString, Optional: schemaOptional},
-		"checktime":   {Type: schemaTypeInteger, Optional: schemaOptional},
-		"nextduedate": {Type: schemaTypeString, Optional: schemaOptional},
-		"productname": {Type: schemaTypeString, Optional: schemaOptional},
-		"regdate":     {Type: schemaTypeString, Optional: schemaOptional},
-		"serverid":    {Type: schemaTypeString, Optional: schemaOptional},
-		"signature":   {Type: schemaTypeString, Optional: schemaOptional},
-		"sockets":     {Type: schemaTypeInteger, Optional: schemaOptional},
-		"url":         {Type: schemaTypeString, Optional: schemaOptional},
-	},
-}
-
 // taskLogLinesSchema mirrors PVE's GET /nodes/{node}/tasks/{upid}/log: an
-// array of {n, t} log-line objects. Reused below for the PDM-native
-// task-log endpoint (whose own apidoc entry documents a single line's
-// shape without the wrapping array) and for the PVE remote-proxy variant
-// of the endpoint (which today wrongly carries a copy of the task-status
-// schema).
+// array of {n, t} log-line objects. Used below for the PDM-native task-log
+// endpoint, whose own apidoc entry documents the response envelope with a
+// single line in place of the array.
 //
 //nolint:gochecknoglobals // hand-authored override schema, read-only after init
 var taskLogLinesSchema = &schema{
@@ -328,35 +282,6 @@ var taskLogLinesSchema = &schema{
 			"n": {Type: schemaTypeInteger},
 			"t": {Type: schemaTypeString},
 		},
-	},
-}
-
-// remoteUpdateSummarySchema mirrors PDM's RemoteUpdateSummary
-// (lib/pdm-api-types/src/remote_updates.rs) — the real return type of
-// GET /pve/remotes/{remote}/updates (server/src/api/pve/mod.rs, handler
-// get_updates). The apidoc entry declares "returns": {"type": "null"}
-// because the handler's #[api(...)] block omits its "returns:" key
-// entirely, so the macro emits a null schema even though get_updates
-// returns real data. "nodes" is left as a bare object with no declared
-// properties — it is a map of node name to that node's update summary
-// (number-of-updates, last-refresh, status, optional status-message,
-// optional versions, repository-status) — and goTypeFor collapses
-// undeclared object shapes to json.RawMessage regardless of how much
-// nested detail is supplied, the same treatment GET /remotes/updates/
-// summary's own "remotes" field already gets from its own (correct)
-// apidoc entry.
-//
-//nolint:gochecknoglobals // hand-authored override schema, read-only after init
-var remoteUpdateSummarySchema = &schema{
-	Type: schemaTypeObject,
-	Properties: map[string]*schema{
-		"nodes": {
-			Type:        schemaTypeObject,
-			Description: "Map of node name to that node's update summary (number-of-updates, last-refresh, status, optional status-message, optional versions, repository-status).",
-		},
-		"remote-type":    {Type: schemaTypeString},
-		"status":         {Type: schemaTypeString},
-		"status-message": {Type: schemaTypeString, Optional: schemaOptional},
 	},
 }
 
@@ -450,8 +375,8 @@ var pbsReturnsOverrides = map[string]*schema{
 // pdmReturnsOverrides supplies the correct "returns" schema for PDM
 // endpoints whose vendored _data/pdm-apidoc.json entry is wrong: either
 // "returns": {"type": "null"} on an endpoint that genuinely returns data
-// (the proxy/listing endpoints below), or a schema copy-pasted from an
-// unrelated endpoint (the subscription and task-log entries). Every entry
+// (the proxy/listing endpoints below), or a schema that does not describe
+// the response body (the task-log and token entries). Every entry
 // is consulted in collectEndpoints, which is the single point everything
 // downstream reads endpt.Info.Returns from, so one override fixes response
 // type generation, struct field emission, and the isResponseEmptyOk guard
@@ -472,33 +397,11 @@ var pdmReturnsOverrides = map[string]*schema{
 	"GET /auto-install/prepared/{id}": {
 		Type: schemaTypeObject,
 	},
-	"GET /pbs/remotes/{remote}/nodes/{node}/apt/repositories": aptRepositoriesSchema,
-	"GET /pve/remotes/{remote}/nodes/{node}/apt/repositories": aptRepositoriesSchema,
 	"GET /pve/remotes/{remote}/options": {
-		Type: schemaTypeObject,
-	},
-	// Corrected from a wrong array-of-objects guess to the real
-	// RemoteUpdateSummary object shape (see remoteUpdateSummarySchema);
-	// the apidoc entry is null because get_updates omits "returns:".
-	"GET /pve/remotes/{remote}/updates": remoteUpdateSummarySchema,
-	"GET /pve/remotes/{remote}/cluster-nextid": {
-		Type: schemaTypeInteger,
-	},
-	// The sibling PVE apidoc entry for /nodes/{node}/config is a real
-	// object schema, but one of its properties ("acmedomain[n]") is a
-	// numbered-slot name that response-struct emission does not sanitize
-	// the way indexed request parameters are; left permissive rather than
-	// hand-modeling around that single property.
-	"GET /pve/remotes/{remote}/nodes/{node}/config": {
 		Type: schemaTypeObject,
 	},
 	"GET /pve/remotes/{remote}/qemu/{vmid}/pending": pendingItemsSchema,
 	"GET /pve/remotes/{remote}/lxc/{vmid}/pending":  pendingItemsSchema,
-
-	// Copy-pasted schemas corrected: both previously carried an unrelated
-	// endpoint's shape (node status, task status respectively).
-	"GET /pve/remotes/{remote}/nodes/{node}/subscription": subscriptionInfoSchema,
-	"GET /pve/remotes/{remote}/tasks/{upid}/log":          taskLogLinesSchema,
 
 	// The PDM-native task log endpoint's own apidoc entry documents one
 	// array element's shape without the wrapping array; supply the

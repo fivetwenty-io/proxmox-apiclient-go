@@ -30,13 +30,13 @@ type Service interface {
 	// Read metric collection status.
 	ListMetricCollectionStatus(ctx context.Context) (*ListMetricCollectionStatusResponse, error)
 	// CreateMetricCollectionTrigger POST /remotes/metric-collection/trigger
-	// Trigger metric collection for a provided remote or for all remotes if no remote is passed.
+	// Trigger metric collection for a provided remote or for all authorized remotes if omitted.
 	CreateMetricCollectionTrigger(ctx context.Context, params *CreateMetricCollectionTriggerParams) error
 	// ListRemote GET /remotes/remote
 	// List all the remotes this instance is managing.
-	ListRemote(ctx context.Context) (*ListRemoteResponse, error)
+	ListRemote(ctx context.Context, params *ListRemoteParams) (*ListRemoteResponse, error)
 	// CreateRemote POST /remotes/remote
-	// Add a new remote to manage.  If `create-token` is specified, a new API token is generated on the target remote with the given name and used instead of the existing authentication details in the entry.  Creating the token times out after 180 seconds. Waiting for the configuration lock and saving the new entry do not count toward this limit.
+	// Add a new remote to manage.  If `create-token` is specified, a new API token is generated on the target remote with the given name and used instead of the existing authentication details in the entry. Otherwise, the entry must contain an API token.  Creating the token times out after 180 seconds. Waiting for the configuration lock and saving the new entry do not count toward this limit.
 	CreateRemote(ctx context.Context, params *CreateRemoteParams) error
 	// DeleteRemote DELETE /remotes/remote/{id}
 	// Remove a remote that this instance is managing.
@@ -45,11 +45,14 @@ type Service interface {
 	// Directory index.
 	GetRemote(ctx context.Context, id string) error
 	// UpdateRemote PUT /remotes/remote/{id}
-	// Update an existing managed remote.
+	// Update an existing managed remote. A move to another folder is refused with 409 Conflict if the remote configuration changed since `digest` or the access control list changed since `acl-digest`, against which the caller reviewed the move.
 	UpdateRemote(ctx context.Context, id string, params *UpdateRemoteParams) error
 	// ListRemoteConfig GET /remotes/remote/{id}/config
 	// Get the Remote Configuration
 	ListRemoteConfig(ctx context.Context, id string) (*ListRemoteConfigResponse, error)
+	// ListRemotePackageVersions GET /remotes/remote/{id}/package-versions
+	// Return the package versions of the nodes of a remote, as of the last update refresh.
+	ListRemotePackageVersions(ctx context.Context, id string) (*ListRemotePackageVersionsResponse, error)
 	// CreateRemoteProbeCertificate POST /remotes/remote/{id}/probe-certificate
 	// Re-probe a configured node's TLS certificate without using the pinned fingerprint.  Lets clients detect a rotated certificate (the live connection only fails with an ambiguous connect error) and decide whether to update the stored fingerprint. This never changes the stored pin; updating it goes through `update_remote` after explicit user confirmation.
 	CreateRemoteProbeCertificate(ctx context.Context, id string, params *CreateRemoteProbeCertificateParams) error
@@ -59,14 +62,20 @@ type Service interface {
 	// ListRemoteVersion GET /remotes/remote/{id}/version
 	// Query the remote's version.  FIXME: Should we add an option to explicitly query the entire cluster to get a full version overview?
 	ListRemoteVersion(ctx context.Context, id string) (*ListRemoteVersionResponse, error)
+	// ListStatus GET /remotes/status
+	// Get the status of each remote, from the data that was last collected from it.  The status is based on the last metric collection and the last connection attempt to each configured endpoint. Only a request for fresh versions contacts the remotes.
+	ListStatus(ctx context.Context, params *ListStatusParams) (*ListStatusResponse, error)
 	// ListTasks GET /remotes/tasks
 	// Directory index.
 	ListTasks(ctx context.Context) error
 	// ListTasksList GET /remotes/tasks/list
-	// Get the list of tasks for all remotes.
+	// Get the list of tasks for all remotes.  With `node`, only the tasks that ran on a node with this name are listed. With `vmid` and a remote, only the tasks of the guest with this ID are listed, that is, the Proxmox VE tasks with the guest ID as their ID, like the task history of a guest in Proxmox VE.
 	ListTasksList(ctx context.Context, params *ListTasksListParams) (*ListTasksListResponse, error)
+	// ListTasksMigrations GET /remotes/tasks/migrations
+	// List the running guest migrations of all remotes, and where they go if known.
+	ListTasksMigrations(ctx context.Context, params *ListTasksMigrationsParams) (*ListTasksMigrationsResponse, error)
 	// CreateTasksRefresh POST /remotes/tasks/refresh
-	// Refresh remote tasks cache.  If `remotes` is provided, tasks will only be fetched from the provided remotes. `Resource.Modify` permissions on `/resource/{remote}` are needed for every remote provided this way.  If `remotes` is not provided, then all remotes for which the user has appropriate permissions are considered.
+	// Refresh remote tasks cache.  If `remotes` is provided, tasks will only be fetched from the provided remotes. `Resource.Modify` permissions on `/resource/{remote}` are needed for every remote provided this way.  If `folder` is provided, the remotes in the folder and its subfolders that the user may refresh are considered, otherwise all remotes for which the user has appropriate permissions.
 	CreateTasksRefresh(ctx context.Context, params *CreateTasksRefreshParams) (*CreateTasksRefreshResponse, error)
 	// ListTasksStatistics GET /remotes/tasks/statistics
 	// Get task statistics for the specified filters.
@@ -79,7 +88,7 @@ type Service interface {
 	CreateUpdatesRefresh(ctx context.Context) (*CreateUpdatesRefreshResponse, error)
 	// ListUpdatesSummary GET /remotes/updates/summary
 	// Return available update summary for managed remote nodes.
-	ListUpdatesSummary(ctx context.Context) (*ListUpdatesSummaryResponse, error)
+	ListUpdatesSummary(ctx context.Context, params *ListUpdatesSummaryParams) (*ListUpdatesSummaryResponse, error)
 }
 
 // New constructs a Service backed by the given pkg/client.Client.
@@ -184,17 +193,35 @@ func (s *service) CreateMetricCollectionTrigger(ctx context.Context, params *Cre
 	return nil
 }
 
+// ListRemoteParams is the request payload for ListRemote.
+type ListRemoteParams struct {
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+}
+
 // ListRemoteResponse mirrors the shape returned by GET /remotes/remote.
 // The list of configured remotes.
 type ListRemoteResponse []json.RawMessage
 
 // ListRemote implements Service.ListRemote. GET /remotes/remote.
-func (s *service) ListRemote(ctx context.Context) (*ListRemoteResponse, error) {
+func (s *service) ListRemote(ctx context.Context, params *ListRemoteParams) (*ListRemoteResponse, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("remotes.ListRemote: ctx must not be nil")
 	}
 	path := "/remotes/remote"
 	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListRemote: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListRemote: decode params: %w", err)
+		}
+	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
 		return nil, fmt.Errorf("remotes.ListRemote: %w", err)
@@ -224,6 +251,10 @@ type CreateRemoteParams struct {
 	Authid string `json:"authid"`
 	// CreateToken If given, create this token on the remote and use it.
 	CreateToken *string `json:"create-token,omitempty"`
+	// Disable Whether to disable this remote.
+	Disable *bool `json:"disable,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Id Remote ID.
 	Id string `json:"id"`
 	// Nodes A list of cluster node addresses.
@@ -322,12 +353,18 @@ func (s *service) GetRemote(ctx context.Context, id string) error {
 
 // UpdateRemoteParams is the request payload for UpdateRemote.
 type UpdateRemoteParams struct {
+	// AclDigest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
+	AclDigest *string `json:"acl-digest,omitempty"`
 	// Authid Authentication ID
 	Authid *string `json:"authid,omitempty"`
 	// Delete List of properties to delete.
 	Delete []string `json:"delete,omitempty"`
 	// Digest Prevent changes if current configuration file has different SHA256 digest. This can be used to prevent concurrent modifications.
 	Digest *string `json:"digest,omitempty"`
+	// Disable Whether to disable this remote.
+	Disable *bool `json:"disable,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Nodes A list of cluster node addresses.
 	Nodes []string `json:"nodes,omitempty"`
 	// Token The access token's secret.
@@ -371,6 +408,10 @@ func (s *service) UpdateRemote(ctx context.Context, id string, params *UpdateRem
 type ListRemoteConfigResponse struct {
 	// Authid Authentication ID
 	Authid string `json:"authid"`
+	// Disable Whether to disable this remote.
+	Disable *client.PVEBool `json:"disable,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Id Remote ID.
 	Id string `json:"id"`
 	// Nodes A list of cluster node addresses.
@@ -408,6 +449,40 @@ func (s *service) ListRemoteConfig(ctx context.Context, id string) (*ListRemoteC
 	err = json.Unmarshal(raw, out)
 	if err != nil {
 		return nil, fmt.Errorf("remotes.ListRemoteConfig: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListRemotePackageVersionsResponse mirrors the shape returned by GET /remotes/remote/{id}/package-versions.
+// The installed package versions of each node of the remote.
+type ListRemotePackageVersionsResponse []json.RawMessage
+
+// ListRemotePackageVersions implements Service.ListRemotePackageVersions. GET /remotes/remote/{id}/package-versions.
+func (s *service) ListRemotePackageVersions(ctx context.Context, id string) (*ListRemotePackageVersionsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("remotes.ListRemotePackageVersions: ctx must not be nil")
+	}
+	path := fmt.Sprintf("/remotes/remote/%s/package-versions", url.PathEscape(id))
+	var body map[string]interface{}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListRemotePackageVersions: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("remotes.ListRemotePackageVersions: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListRemotePackageVersionsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListRemotePackageVersions: re-marshal data: %w", err)
+	}
+	out := &ListRemotePackageVersionsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListRemotePackageVersions: unmarshal data: %w", err)
 	}
 	return out, nil
 }
@@ -544,6 +619,60 @@ func (s *service) ListRemoteVersion(ctx context.Context, id string) (*ListRemote
 	return out, nil
 }
 
+// ListStatusParams is the request payload for ListStatus.
+type ListStatusParams struct {
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+	// RefreshVersions Refresh installed product versions in the cached update summary.
+	RefreshVersions *bool `json:"refresh-versions,omitempty"`
+}
+
+// ListStatusResponse mirrors the shape returned by GET /remotes/status.
+// The status of each remote.
+type ListStatusResponse []json.RawMessage
+
+// ListStatus implements Service.ListStatus. GET /remotes/status.
+func (s *service) ListStatus(ctx context.Context, params *ListStatusParams) (*ListStatusResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("remotes.ListStatus: ctx must not be nil")
+	}
+	path := "/remotes/status"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListStatus: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListStatus: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListStatus: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("remotes.ListStatus: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListStatusResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListStatus: re-marshal data: %w", err)
+	}
+	out := &ListStatusResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListStatus: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // ListTasks implements Service.ListTasks. GET /remotes/tasks.
 func (s *service) ListTasks(ctx context.Context) error {
 	if ctx == nil {
@@ -566,8 +695,12 @@ func (s *service) ListTasks(ctx context.Context) error {
 type ListTasksListParams struct {
 	// Errors Only list erroneous tasks.
 	Errors *bool `json:"errors,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Limit Only list this amount of tasks. (0 means no limit)
 	Limit *int64 `json:"limit,omitempty"`
+	// Node Node name (or 'localhost')
+	Node *string `json:"node,omitempty"`
 	// Remote Remote ID.
 	Remote *string `json:"remote,omitempty"`
 	// Running Only list running tasks.
@@ -586,6 +719,8 @@ type ListTasksListParams struct {
 	Userfilter *string `json:"userfilter,omitempty"`
 	// View View name.
 	View *string `json:"view,omitempty"`
+	// Vmid Only list the tasks of the guest with this ID. Requires a remote, as guest IDs are unique only within a remote.
+	Vmid *int64 `json:"vmid,omitempty"`
 }
 
 // ListTasksListResponse mirrors the shape returned by GET /remotes/tasks/list.
@@ -634,9 +769,63 @@ func (s *service) ListTasksList(ctx context.Context, params *ListTasksListParams
 	return out, nil
 }
 
+// ListTasksMigrationsParams is the request payload for ListTasksMigrations.
+type ListTasksMigrationsParams struct {
+	// View View name.
+	View *string `json:"view,omitempty"`
+}
+
+// ListTasksMigrationsResponse mirrors the shape returned by GET /remotes/tasks/migrations.
+// The running guest migrations.
+type ListTasksMigrationsResponse []json.RawMessage
+
+// ListTasksMigrations implements Service.ListTasksMigrations. GET /remotes/tasks/migrations.
+func (s *service) ListTasksMigrations(ctx context.Context, params *ListTasksMigrationsParams) (*ListTasksMigrationsResponse, error) {
+	if ctx == nil {
+		return nil, fmt.Errorf("remotes.ListTasksMigrations: ctx must not be nil")
+	}
+	path := "/remotes/tasks/migrations"
+	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListTasksMigrations: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListTasksMigrations: decode params: %w", err)
+		}
+	}
+	resp, err := s.c.GetRawCtx(ctx, path, body)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListTasksMigrations: %w", err)
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("remotes.ListTasksMigrations: nil response from client")
+	}
+	if resp.Data == nil {
+		out := ListTasksMigrationsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListTasksMigrations: re-marshal data: %w", err)
+	}
+	out := &ListTasksMigrationsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.ListTasksMigrations: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
 // CreateTasksRefreshParams is the request payload for CreateTasksRefresh.
 type CreateTasksRefreshParams struct {
-	// Remotes Optional list of tasks to fetch tasks from.
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+	// Remotes Optional list of remotes to fetch tasks from.
 	Remotes []string `json:"remotes,omitempty"`
 }
 
@@ -690,6 +879,8 @@ func (s *service) CreateTasksRefresh(ctx context.Context, params *CreateTasksRef
 type ListTasksStatisticsParams struct {
 	// Errors Only list erroneous tasks.
 	Errors *bool `json:"errors,omitempty"`
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
 	// Limit Only list this amount of tasks. (0 means no limit)
 	Limit *int64 `json:"limit,omitempty"`
 	// Remote Remote ID.
@@ -814,6 +1005,16 @@ func (s *service) CreateUpdatesRefresh(ctx context.Context) (*CreateUpdatesRefre
 	return out, nil
 }
 
+// ListUpdatesSummaryParams is the request payload for ListUpdatesSummary.
+type ListUpdatesSummaryParams struct {
+	// Folder Path of a remote folder: the names of its parent folders and its own, joined by '/'.
+	Folder *string `json:"folder,omitempty"`
+	// IncludeKernel Include the cached kernel comparison for nodes with direct remote and node system audit access.
+	IncludeKernel *bool `json:"include-kernel,omitempty"`
+	// View View name.
+	View *string `json:"view,omitempty"`
+}
+
 // ListUpdatesSummaryResponse mirrors the shape returned by GET /remotes/updates/summary.
 // Update summary for all remotes.
 type ListUpdatesSummaryResponse struct {
@@ -822,12 +1023,24 @@ type ListUpdatesSummaryResponse struct {
 }
 
 // ListUpdatesSummary implements Service.ListUpdatesSummary. GET /remotes/updates/summary.
-func (s *service) ListUpdatesSummary(ctx context.Context) (*ListUpdatesSummaryResponse, error) {
+func (s *service) ListUpdatesSummary(ctx context.Context, params *ListUpdatesSummaryParams) (*ListUpdatesSummaryResponse, error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("remotes.ListUpdatesSummary: ctx must not be nil")
 	}
 	path := "/remotes/updates/summary"
 	var body map[string]interface{}
+	if params != nil {
+		raw, err := json.Marshal(params)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListUpdatesSummary: marshal params: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		err = dec.Decode(&body)
+		if err != nil {
+			return nil, fmt.Errorf("remotes.ListUpdatesSummary: decode params: %w", err)
+		}
+	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
 		return nil, fmt.Errorf("remotes.ListUpdatesSummary: %w", err)

@@ -870,6 +870,115 @@ func TestGenerated_Config_Methods(t *testing.T) {
 			t.Errorf("UpdateCertificate: expected error for nil context, got nil")
 		}
 	})
+	t.Run("DeleteFolders", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.DeleteFolders(ctx, &config.DeleteFoldersParams{Folder: "sample-folder"})
+		if err != nil {
+			t.Fatalf("DeleteFolders: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "DELETE", "/api2/json/config/folders")
+		assertParamValue(t, got.query, "folder", "sample-folder")
+
+		var nilCtx context.Context
+		if err := svc.DeleteFolders(nilCtx, &config.DeleteFoldersParams{Folder: "sample-folder"}); err == nil {
+			t.Errorf("DeleteFolders: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListFolders", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
+
+		resp, err := svc.ListFolders(ctx, &config.ListFoldersParams{})
+		if err != nil {
+			t.Fatalf("ListFolders: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListFolders: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/config/folders")
+
+		var nilCtx context.Context
+		if _, err := svc.ListFolders(nilCtx, &config.ListFoldersParams{}); err == nil {
+			t.Errorf("ListFolders: expected error for nil context, got nil")
+		}
+	})
+	t.Run("CreateFolders", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.CreateFolders(ctx, &config.CreateFoldersParams{Folder: "sample-folder"})
+		if err != nil {
+			t.Fatalf("CreateFolders: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "POST", "/api2/json/config/folders")
+		assertParamValue(t, got.form, "folder", "sample-folder")
+
+		var nilCtx context.Context
+		if err := svc.CreateFolders(nilCtx, &config.CreateFoldersParams{Folder: "sample-folder"}); err == nil {
+			t.Errorf("CreateFolders: expected error for nil context, got nil")
+		}
+	})
+	t.Run("UpdateFolders", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.UpdateFolders(ctx, &config.UpdateFoldersParams{Folder: "sample-folder"})
+		if err != nil {
+			t.Fatalf("UpdateFolders: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/config/folders")
+		assertParamValue(t, got.form, "folder", "sample-folder")
+
+		var nilCtx context.Context
+		if err := svc.UpdateFolders(nilCtx, &config.UpdateFoldersParams{Folder: "sample-folder"}); err == nil {
+			t.Errorf("UpdateFolders: expected error for nil context, got nil")
+		}
+	})
+	t.Run("ListFoldersNotes", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		resp, err := svc.ListFoldersNotes(ctx, &config.ListFoldersNotesParams{Folder: "sample-folder"})
+		if err != nil {
+			t.Fatalf("ListFoldersNotes: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListFoldersNotes: response is nil")
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "GET", "/api2/json/config/folders/notes")
+		assertParamValue(t, got.query, "folder", "sample-folder")
+
+		var nilCtx context.Context
+		if _, err := svc.ListFoldersNotes(nilCtx, &config.ListFoldersNotesParams{Folder: "sample-folder"}); err == nil {
+			t.Errorf("ListFoldersNotes: expected error for nil context, got nil")
+		}
+	})
+	t.Run("UpdateFoldersNotes", func(t *testing.T) {
+		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+
+		err := svc.UpdateFoldersNotes(ctx, &config.UpdateFoldersNotesParams{Digest: "sample-digest", Folder: "sample-folder", Notes: "sample-notes"})
+		if err != nil {
+			t.Fatalf("UpdateFoldersNotes: unexpected error: %v", err)
+		}
+
+		got := harness.snapshot()
+		assertRequestLine(t, got, "PUT", "/api2/json/config/folders/notes")
+		assertParamValue(t, got.form, "digest", "sample-digest")
+		assertParamValue(t, got.form, "folder", "sample-folder")
+		assertParamValue(t, got.form, "notes", "sample-notes")
+
+		var nilCtx context.Context
+		if err := svc.UpdateFoldersNotes(nilCtx, &config.UpdateFoldersNotesParams{Digest: "sample-digest", Folder: "sample-folder", Notes: "sample-notes"}); err == nil {
+			t.Errorf("UpdateFoldersNotes: expected error for nil context, got nil")
+		}
+	})
 	t.Run("ListNotes", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 

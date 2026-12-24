@@ -49,6 +49,8 @@ type GetResponse struct {
 	Release string `json:"release"`
 	// Repoid The repoid.
 	Repoid string `json:"repoid"`
+	// UiVersion The installed web interface package version.
+	UiVersion *string `json:"ui-version,omitempty"`
 	// Version The version string.
 	Version string `json:"version"`
 }
