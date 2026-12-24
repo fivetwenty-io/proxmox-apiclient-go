@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.14.3] — 2026-12-24
+
+### Changed
+
+- `github.com/coder/websocket` moved to 1.8.17. The new release answers a ping that arrives after we have sent our close frame, and it replies to the server's close frame only after it has released its read lock.
+- gosec in CI moved to v2.31.0, which reports no new findings in the SDK.
+
 ## [v3.14.2] — 2026-12-10
 
 ### Changed
