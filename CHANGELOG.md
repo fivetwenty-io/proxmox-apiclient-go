@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The bindings now follow the upstream API specifications fetched 2026-12-24, which are Proxmox Backup Server 4.2.16 and Proxmox Datacenter Manager 1.2.2. Proxmox VE is still at 9.3 (pve-docs 9.3.1), and its specification hasn't changed since our last refresh. PDM now covers 373 method-operations (was 327), and the PBS count is unchanged at 374.
+- PDM can now change remote guests and nodes. `pkg/pdm/pve` gains `UpdateRemotesQemuConfig`, `UpdateRemotesLxcConfig`, and `UpdateRemotesNodesConfig`, along with `CreateRemotesQemuReboot`, `CreateRemotesQemuReset`, `CreateRemotesQemuSuspend`, `CreateRemotesLxcReboot`, and `CreateRemotesNodesStatus`, which reboots or shuts down a node. The two guest config calls list every option that PVE knows, but the server accepts only the CPU, memory, and general options, along with the name or hostname, the tags, and the notes. It rejects the rest.
+- PDM can start, shut down, hibernate, and migrate many guests in one call through `CreateRemotesBulkActionGuestStart`, `CreateRemotesBulkActionGuestShutdown`, `CreateRemotesBulkActionGuestHibernate`, and `CreateRemotesBulkActionGuestMigrate`. A request to stop a guest can now set `OverruleShutdown`, which aborts a shutdown task that is still running.
+- PDM can group remotes in folders. `pkg/pdm/config` gains `ListFolders`, `CreateFolders`, `UpdateFolders`, `DeleteFolders`, `ListFoldersNotes`, and `UpdateFoldersNotes`, and several of the PDM list and status calls gain a `Folder` filter.
+- PDM Ceph gains `UpdateClustersFlags`, `CreateClustersOsdIn`, and `CreateClustersOsdOut`.
+- PDM gains the five APT history and changelog calls that PVE and PBS already have, both for its own nodes and for the nodes of PVE and PBS remotes. Its own nodes also gain `ListAccessLog` and `ListAccessLogStats`.
+- PDM also gains `ListStatus`, `ListTasksMigrations`, and `ListRemotePackageVersions` in `pkg/pdm/remotes`, `ListRemotesResources` and `CreateRemotesStatus` in `pkg/pdm/pbs`, `ListRemotesNodesCapabilitiesQemuCpu` in `pkg/pdm/pve`, and `UpdatePassword` and `ListPermissionProjection` in `pkg/pdm/access`.
+- Each entry that the PBS call `ListAptHistory` returns can now carry `running`, which tells whether a transaction without an end time is still running.
+
+### Changed
+
+- PDM 1.2 changes several permissions on the server, so an existing token may need new privileges. Starting, stopping, and shutting down a guest now needs `Resource.PowerManagement` instead of `Resource.Manage`. Probing or scanning a new remote and listing its realms needs `Resource.Modify` on `/resource` instead of `System.Modify` on `/`. A remote migration that deletes its source also needs `Resource.Delete` on the source guest. None of this changes a Go signature.
+- PDM 1.2.2 now describes seven responses that the generator used to correct by hand, so those corrections are gone and the types follow the specification.
+- These breaking corrections are compile-time breaks in the PDM packages, and they follow the upstream specification.
+  - `ListSdn`, `GetSdnVnets`, `GetSdnZones`, `ListSdnVnetsMacVrf`, and `ListSdnZonesIpVrf` are gone from `pkg/pdm/nodes`, because PDM 1.2 no longer has these endpoints. The calls for the nodes of a PVE remote stay in `pkg/pdm/pve`.
+  - `ceph.ListClusters`, `pve.ListFirewallStatus`, `remotes.ListRemote`, and `remotes.ListUpdatesSummary` take a params argument for their new filters. Pass nil to keep the old request.
+  - `resources.ListLocationInfo` now returns the location data as well as an error.
+  - `resources.ListStatusResponse` now has the counts and usage statistics that the server sends, in place of the `Error`, `Remote`, and `Resources` fields.
+  - `pve.ListRemotesNodesSdnVnetsMacVrfResponse` and `pve.ListRemotesNodesSdnZonesIpVrfResponse` change from a struct to a slice, because the server sends a list.
+  - `pve.ListRemotesNodesConfigResponse` changes from a `json.RawMessage` to a struct.
+  - `NumaArray0` through `NumaArray7` change from `string` to `*string` in `pve.ListRemotesQemuConfigResponse`, because a guest rarely has all of them.
+
 ## [v3.14.3] — 2026-12-24
 
 ### Changed

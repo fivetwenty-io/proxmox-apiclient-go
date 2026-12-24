@@ -23,7 +23,7 @@ generator emits typed bindings for all seven top-level namespaces:
   each node has `path`, `text`, `leaf`, `info` (map of HTTP method to
   endpoint definition), and optional `children`.
 
-  **Current pin: fetched 2026-11-25 — PVE 9.3 (pve-docs 9.3.1, pve-manager 9.3.1) — 481 endpoints / 716 method-operations.**
+  **Current pin: fetched 2026-12-24 (unchanged since 2026-11-25) — PVE 9.3 (pve-docs 9.3.1, pve-manager 9.3.1) — 481 endpoints / 716 method-operations.**
 
 ## Provenance
 
@@ -104,7 +104,7 @@ ten namespaces (`access`, `admin`, `config`, `nodes`, `ping`, `pull`,
 `push`, `status`, `tape`, `version`), skipping the `/backup` and `/reader`
 HTTP/2 chunk-protocol endpoints and the `GET /` directory index.
 
-**Current pin: fetched 2026-11-25 — PBS 4.2.14 — 253 paths / 374 method-operations in
+**Current pin: fetched 2026-12-24 — PBS 4.2.16 — 253 paths / 374 method-operations in
 the API tree (353 generated once the skips above are applied).**
 
 Dialect differences from the PVE spec (all tolerated by the generator):
@@ -134,9 +134,9 @@ bindings for all thirteen namespaces (`access`, `auto-install` → package
 directory index. The `/pve` and `/pbs` trees are PDM's proxied per-remote
 operations against managed PVE/PBS instances.
 
-**Current pin: fetched 2026-11-25 from
-`https://pdm.proxmox.com/docs/api-viewer/apidoc.js` — PDM 1.1.10, 327
-method-operations in the API tree (326 generated; only `GET /` is skipped).**
+**Current pin: fetched 2026-12-24 from
+`https://pdm.proxmox.com/docs/api-viewer/apidoc.js` — PDM 1.2.2, 373
+method-operations in the API tree (372 generated; only `GET /` is skipped).**
 
 Dialect notes: the PDM spec shares the PBS encoding conventions (boolean
 `additionalProperties`, nested `format` schemas) and adds an `unstable`
