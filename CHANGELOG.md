@@ -5,14 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v3.15.0] — 2026-12-24
 
 ### Added
 
-- The bindings now follow the upstream API specifications fetched 2026-12-24, which are Proxmox Backup Server 4.2.16 and Proxmox Datacenter Manager 1.2.2. Proxmox VE is still at 9.3 (pve-docs 9.3.1), and its specification hasn't changed since our last refresh. PDM now covers 373 method-operations (was 327), and the PBS count is unchanged at 374.
+- The bindings now follow the upstream API specifications fetched on 2026-12-24, which are Proxmox Backup Server 4.2.16 and Proxmox Datacenter Manager 1.2.2. Proxmox VE is still at 9.3 (pve-docs 9.3.1), and its specification hasn't changed since our last refresh. PDM now covers 373 method-operations, up from 327, and the PBS count is unchanged at 374.
 - PDM can now change remote guests and nodes. `pkg/pdm/pve` gains `UpdateRemotesQemuConfig`, `UpdateRemotesLxcConfig`, and `UpdateRemotesNodesConfig`, along with `CreateRemotesQemuReboot`, `CreateRemotesQemuReset`, `CreateRemotesQemuSuspend`, `CreateRemotesLxcReboot`, and `CreateRemotesNodesStatus`, which reboots or shuts down a node. The two guest config calls list every option that PVE knows, but the server accepts only the CPU, memory, and general options, along with the name or hostname, the tags, and the notes. It rejects the rest.
-- PDM can start, shut down, hibernate, and migrate many guests in one call through `CreateRemotesBulkActionGuestStart`, `CreateRemotesBulkActionGuestShutdown`, `CreateRemotesBulkActionGuestHibernate`, and `CreateRemotesBulkActionGuestMigrate`. A request to stop a guest can now set `OverruleShutdown`, which aborts a shutdown task that is still running.
-- PDM can group remotes in folders. `pkg/pdm/config` gains `ListFolders`, `CreateFolders`, `UpdateFolders`, `DeleteFolders`, `ListFoldersNotes`, and `UpdateFoldersNotes`, and several of the PDM list and status calls gain a `Folder` filter.
+- PDM can start, shut down, and migrate many guests in one call, and it can hibernate many virtual machines, through `CreateRemotesBulkActionGuestStart`, `CreateRemotesBulkActionGuestShutdown`, `CreateRemotesBulkActionGuestHibernate`, and `CreateRemotesBulkActionGuestMigrate`. A request to stop a guest can now set `OverruleShutdown`, which aborts a shutdown task that is still running.
+- PDM can group remotes in folders. `pkg/pdm/config` gains `ListFolders`, `CreateFolders`, `UpdateFolders`, `DeleteFolders`, `ListFoldersNotes`, and `UpdateFoldersNotes`, and several of the PDM list and status calls gain a `Folder` filter. `UpdateFoldersNotes` requires the digest of the current notes, which is the lowercase hex SHA-256 of the text that `ListFoldersNotes` returns.
 - PDM Ceph gains `UpdateClustersFlags`, `CreateClustersOsdIn`, and `CreateClustersOsdOut`.
 - PDM gains the five APT history and changelog calls that PVE and PBS already have, both for its own nodes and for the nodes of PVE and PBS remotes. Its own nodes also gain `ListAccessLog` and `ListAccessLogStats`.
 - PDM also gains `ListStatus`, `ListTasksMigrations`, and `ListRemotePackageVersions` in `pkg/pdm/remotes`, `ListRemotesResources` and `CreateRemotesStatus` in `pkg/pdm/pbs`, `ListRemotesNodesCapabilitiesQemuCpu` in `pkg/pdm/pve`, and `UpdatePassword` and `ListPermissionProjection` in `pkg/pdm/access`.
@@ -20,9 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- PDM 1.2 changes several permissions on the server, so an existing token may need new privileges. Starting, stopping, and shutting down a guest now needs `Resource.PowerManagement` instead of `Resource.Manage`. Probing or scanning a new remote and listing its realms needs `Resource.Modify` on `/resource` instead of `System.Modify` on `/`. A remote migration that deletes its source also needs `Resource.Delete` on the source guest. None of this changes a Go signature.
-- PDM 1.2.2 now describes seven responses that the generator used to correct by hand, so those corrections are gone and the types follow the specification.
-- These breaking corrections are compile-time breaks in the PDM packages, and they follow the upstream specification.
+- PDM 1.2 changes several access rules on the server. None of them changes a Go signature, but some requests that worked before can now fail.
+  - API tokens can no longer change passwords or TFA entries. Only `root@pam` can change its own user, tokens, and TFA entries, and nobody can delete that user.
+  - Starting, stopping, and shutting down a guest now needs `Resource.PowerManagement` instead of `Resource.Manage`. The existing roles keep their access, and the new `ResourceOperator` role grants this privilege without the rest of guest management.
+  - Reading users, their tokens, and the TFA entries of other users needs `Access.Audit` on `/access/users`. The `Administrator` and `Auditor` roles already have it.
+  - Probing or scanning a new remote and listing its realms needs `Resource.Modify` on `/resource` instead of `System.Modify` on `/`.
+  - The list of remotes shows only the remotes on which the caller has `Resource.Audit`.
+  - The updates and the shell of a remote node no longer accept another name for that node, such as `localhost`.
+  - New ACL entries are rejected on paths that no endpoint checks.
+- The PBS access log calls now match `AuthId` against any part of the user or token name and ignore case. Set `AuthIdExact` to match the whole name.
+- PDM 1.2.2 now describes seven responses that we used to correct by hand in the generator, so those corrections are gone and the types follow the specification.
+- These changes break callers at compile time. They follow the upstream specification, except for the probe and realm calls, where they follow what the servers send.
   - `ListSdn`, `GetSdnVnets`, `GetSdnZones`, `ListSdnVnetsMacVrf`, and `ListSdnZonesIpVrf` are gone from `pkg/pdm/nodes`, because PDM 1.2 no longer has these endpoints. The calls for the nodes of a PVE remote stay in `pkg/pdm/pve`.
   - `ceph.ListClusters`, `pve.ListFirewallStatus`, `remotes.ListRemote`, and `remotes.ListUpdatesSummary` take a params argument for their new filters. Pass nil to keep the old request.
   - `resources.ListLocationInfo` now returns the location data as well as an error.
@@ -30,6 +38,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `pve.ListRemotesNodesSdnVnetsMacVrfResponse` and `pve.ListRemotesNodesSdnZonesIpVrfResponse` change from a struct to a slice, because the server sends a list.
   - `pve.ListRemotesNodesConfigResponse` changes from a `json.RawMessage` to a struct.
   - `NumaArray0` through `NumaArray7` change from `string` to `*string` in `pve.ListRemotesQemuConfigResponse`, because a guest rarely has all of them.
+  - `nodes.ListSubscriptionResponse` and `resources.ListTopEntitiesParams` each gain a field that Go cannot compare, so `==` on them no longer compiles.
+  - `CreateProbeTls` in `pkg/pdm/pve` and `pkg/pdm/pbs`, and `CreateRemoteProbeCertificate` in `pkg/pdm/remotes`, return the probe outcome as well as an error.
+  - `UpdateAccessPam` and `UpdateAccessPdm` in `pkg/pdm/config` return only an error, and so do `UpdateAccessAd`, `UpdateAccessLdap`, `UpdateAccessOpenid`, `UpdateAccessPam`, and `UpdateAccessPbs` in `pkg/pbs/config`. Their response types are gone.
+  - Every `Service` interface that gained or changed methods breaks custom implementations and mocks of it.
+
+### Fixed
+
+- The seven realm update calls listed above no longer report an error after the server has saved the change. The PBS and PDM specifications say that these calls return the realm, but the servers send nothing back, so every successful update ended in an `empty data in response` error.
+- The three PDM certificate probes no longer drop their result. The PDM specification says that they return nothing, but the server sends whether it trusts the certificate and, when it doesn't, the certificate details with the fingerprint.
 
 ## [v3.14.3] — 2026-12-24
 
