@@ -210,16 +210,19 @@ func TestGenerated_Tape_Methods(t *testing.T) {
 	t.Run("CreateBackup2", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateBackup2(ctx, "sample-id")
+		resp, err := svc.CreateBackup2(ctx, "sample-id")
 		if err != nil {
 			t.Fatalf("CreateBackup2: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateBackup2: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/tape/backup/sample-id")
 
 		var nilCtx context.Context
-		if err := svc.CreateBackup2(nilCtx, "sample-id"); err == nil {
+		if _, err := svc.CreateBackup2(nilCtx, "sample-id"); err == nil {
 			t.Errorf("CreateBackup2: expected error for nil context, got nil")
 		}
 	})
@@ -760,16 +763,19 @@ func TestGenerated_Tape_Methods(t *testing.T) {
 	t.Run("ListMediaListStatus", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListMediaListStatus(ctx, "sample-uuid")
+		resp, err := svc.ListMediaListStatus(ctx, "sample-uuid")
 		if err != nil {
 			t.Fatalf("ListMediaListStatus: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListMediaListStatus: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/tape/media/list/sample-uuid/status")
 
 		var nilCtx context.Context
-		if err := svc.ListMediaListStatus(nilCtx, "sample-uuid"); err == nil {
+		if _, err := svc.ListMediaListStatus(nilCtx, "sample-uuid"); err == nil {
 			t.Errorf("ListMediaListStatus: expected error for nil context, got nil")
 		}
 	})

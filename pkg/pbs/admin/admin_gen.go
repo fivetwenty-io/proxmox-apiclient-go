@@ -34,10 +34,10 @@ type Service interface {
 	GetDatastore(ctx context.Context, store string) error
 	// ListDatastoreActiveOperations GET /admin/datastore/{store}/active-operations
 	// Read datastore stats
-	ListDatastoreActiveOperations(ctx context.Context, store string) error
+	ListDatastoreActiveOperations(ctx context.Context, store string) (*ListDatastoreActiveOperationsResponse, error)
 	// ListDatastoreCatalog GET /admin/datastore/{store}/catalog
 	// Get the entries of the given path of the catalog
-	ListDatastoreCatalog(ctx context.Context, store string, params *ListDatastoreCatalogParams) error
+	ListDatastoreCatalog(ctx context.Context, store string, params *ListDatastoreCatalogParams) (*ListDatastoreCatalogResponse, error)
 	// CreateDatastoreChangeOwner POST /admin/datastore/{store}/change-owner
 	// Change owner of a backup group
 	CreateDatastoreChangeOwner(ctx context.Context, store string, params *CreateDatastoreChangeOwnerParams) error
@@ -58,7 +58,7 @@ type Service interface {
 	CreateDatastoreGc(ctx context.Context, store string) (*CreateDatastoreGcResponse, error)
 	// ListDatastoreGroupNotes GET /admin/datastore/{store}/group-notes
 	// Get "notes" for a backup group
-	ListDatastoreGroupNotes(ctx context.Context, store string, params *ListDatastoreGroupNotesParams) error
+	ListDatastoreGroupNotes(ctx context.Context, store string, params *ListDatastoreGroupNotesParams) (*ListDatastoreGroupNotesResponse, error)
 	// UpdateDatastoreGroupNotes PUT /admin/datastore/{store}/group-notes
 	// Set "notes" for a backup group
 	UpdateDatastoreGroupNotes(ctx context.Context, store string, params *UpdateDatastoreGroupNotesParams) error
@@ -79,7 +79,7 @@ type Service interface {
 	CreateDatastoreMoveNamespace(ctx context.Context, store string, params *CreateDatastoreMoveNamespaceParams) (*CreateDatastoreMoveNamespaceResponse, error)
 	// DeleteDatastoreNamespace DELETE /admin/datastore/{store}/namespace
 	// Delete a backup namespace including all snapshots.
-	DeleteDatastoreNamespace(ctx context.Context, store string, params *DeleteDatastoreNamespaceParams) error
+	DeleteDatastoreNamespace(ctx context.Context, store string, params *DeleteDatastoreNamespaceParams) (*DeleteDatastoreNamespaceResponse, error)
 	// ListDatastoreNamespace GET /admin/datastore/{store}/namespace
 	// List the namespaces of a datastore.
 	ListDatastoreNamespace(ctx context.Context, store string, params *ListDatastoreNamespaceParams) (*ListDatastoreNamespaceResponse, error)
@@ -88,13 +88,13 @@ type Service interface {
 	CreateDatastoreNamespace(ctx context.Context, store string, params *CreateDatastoreNamespaceParams) (*CreateDatastoreNamespaceResponse, error)
 	// ListDatastoreNotes GET /admin/datastore/{store}/notes
 	// Get "notes" for a specific backup
-	ListDatastoreNotes(ctx context.Context, store string, params *ListDatastoreNotesParams) error
+	ListDatastoreNotes(ctx context.Context, store string, params *ListDatastoreNotesParams) (*ListDatastoreNotesResponse, error)
 	// UpdateDatastoreNotes PUT /admin/datastore/{store}/notes
 	// Set "notes" for a specific backup
 	UpdateDatastoreNotes(ctx context.Context, store string, params *UpdateDatastoreNotesParams) error
 	// ListDatastoreProtected GET /admin/datastore/{store}/protected
 	// Query protection for a specific backup
-	ListDatastoreProtected(ctx context.Context, store string, params *ListDatastoreProtectedParams) error
+	ListDatastoreProtected(ctx context.Context, store string, params *ListDatastoreProtectedParams) (*ListDatastoreProtectedResponse, error)
 	// UpdateDatastoreProtected PUT /admin/datastore/{store}/protected
 	// En- or disable protection for a specific backup
 	UpdateDatastoreProtected(ctx context.Context, store string, params *UpdateDatastoreProtectedParams) error
@@ -109,7 +109,7 @@ type Service interface {
 	ListDatastorePxarFileDownload(ctx context.Context, store string, params *ListDatastorePxarFileDownloadParams) error
 	// ListDatastoreRrd GET /admin/datastore/{store}/rrd
 	// Read datastore stats
-	ListDatastoreRrd(ctx context.Context, store string, params *ListDatastoreRrdParams) error
+	ListDatastoreRrd(ctx context.Context, store string, params *ListDatastoreRrdParams) (*ListDatastoreRrdResponse, error)
 	// UpdateDatastoreS3Refresh PUT /admin/datastore/{store}/s3-refresh
 	// Refresh datastore contents from S3 to local cache store.
 	UpdateDatastoreS3Refresh(ctx context.Context, store string) (*UpdateDatastoreS3RefreshResponse, error)
@@ -148,7 +148,7 @@ type Service interface {
 	GetPrune(ctx context.Context, id string) error
 	// CreatePruneRun POST /admin/prune/{id}/run
 	// Runs a prune job manually.
-	CreatePruneRun(ctx context.Context, id string) error
+	CreatePruneRun(ctx context.Context, id string) (*CreatePruneRunResponse, error)
 	// GetS3 GET /admin/s3/{s3-endpoint-id}
 	// Directory index.
 	GetS3(ctx context.Context, s3EndpointId string) error
@@ -166,7 +166,7 @@ type Service interface {
 	GetSync(ctx context.Context, id string) error
 	// CreateSyncRun POST /admin/sync/{id}/run
 	// Runs the sync jobs manually.
-	CreateSyncRun(ctx context.Context, id string) error
+	CreateSyncRun(ctx context.Context, id string) (*CreateSyncRunResponse, error)
 	// ListTrafficControl GET /admin/traffic-control
 	// Show current traffic for all traffic control rules.
 	ListTrafficControl(ctx context.Context) (*ListTrafficControlResponse, error)
@@ -178,7 +178,7 @@ type Service interface {
 	GetVerify(ctx context.Context, id string) error
 	// CreateVerifyRun POST /admin/verify/{id}/run
 	// Runs a verification job manually.
-	CreateVerifyRun(ctx context.Context, id string) error
+	CreateVerifyRun(ctx context.Context, id string) (*CreateVerifyRunResponse, error)
 }
 
 // New constructs a Service backed by the given pkg/client.Client.
@@ -265,22 +265,41 @@ func (s *service) GetDatastore(ctx context.Context, store string) error {
 	return nil
 }
 
+// ListDatastoreActiveOperationsResponse mirrors the shape returned by GET /admin/datastore/{store}/active-operations.
+type ListDatastoreActiveOperationsResponse struct {
+	// Read Number of active read operations.
+	Read client.PVEInt `json:"read"`
+	// Write Number of active write operations.
+	Write client.PVEInt `json:"write"`
+}
+
 // ListDatastoreActiveOperations implements Service.ListDatastoreActiveOperations. GET /admin/datastore/{store}/active-operations.
-func (s *service) ListDatastoreActiveOperations(ctx context.Context, store string) error {
+func (s *service) ListDatastoreActiveOperations(ctx context.Context, store string) (*ListDatastoreActiveOperationsResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.ListDatastoreActiveOperations: ctx must not be nil")
+		return nil, fmt.Errorf("admin.ListDatastoreActiveOperations: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/active-operations", url.PathEscape(store))
 	var body map[string]interface{}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.ListDatastoreActiveOperations: %w", err)
+		return nil, fmt.Errorf("admin.ListDatastoreActiveOperations: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.ListDatastoreActiveOperations: nil response from client")
+		return nil, fmt.Errorf("admin.ListDatastoreActiveOperations: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		return nil, fmt.Errorf("admin.ListDatastoreActiveOperations: empty data in response (code=%d)", resp.Code)
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreActiveOperations: re-marshal data: %w", err)
+	}
+	out := &ListDatastoreActiveOperationsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreActiveOperations: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListDatastoreCatalogParams is the request payload for ListDatastoreCatalog.
@@ -299,34 +318,50 @@ type ListDatastoreCatalogParams struct {
 	Ns *string `json:"ns,omitempty"`
 }
 
+// ListDatastoreCatalogResponse mirrors the shape returned by GET /admin/datastore/{store}/catalog.
+// One object per entry, with "filepath" (Base64), "text", "type", "leaf", and for files "size" and "mtime".
+type ListDatastoreCatalogResponse []json.RawMessage
+
 // ListDatastoreCatalog implements Service.ListDatastoreCatalog. GET /admin/datastore/{store}/catalog.
-func (s *service) ListDatastoreCatalog(ctx context.Context, store string, params *ListDatastoreCatalogParams) error {
+func (s *service) ListDatastoreCatalog(ctx context.Context, store string, params *ListDatastoreCatalogParams) (*ListDatastoreCatalogResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.ListDatastoreCatalog: ctx must not be nil")
+		return nil, fmt.Errorf("admin.ListDatastoreCatalog: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/catalog", url.PathEscape(store))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreCatalog: marshal params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreCatalog: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreCatalog: decode params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreCatalog: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.ListDatastoreCatalog: %w", err)
+		return nil, fmt.Errorf("admin.ListDatastoreCatalog: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.ListDatastoreCatalog: nil response from client")
+		return nil, fmt.Errorf("admin.ListDatastoreCatalog: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListDatastoreCatalogResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreCatalog: re-marshal data: %w", err)
+	}
+	out := &ListDatastoreCatalogResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreCatalog: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // CreateDatastoreChangeOwnerParams is the request payload for CreateDatastoreChangeOwner.
@@ -631,34 +666,50 @@ type ListDatastoreGroupNotesParams struct {
 	Ns *string `json:"ns,omitempty"`
 }
 
+// ListDatastoreGroupNotesResponse is the raw JSON returned by GET /admin/datastore/{store}/group-notes.
+// The notes of the backup group.
+type ListDatastoreGroupNotesResponse = json.RawMessage
+
 // ListDatastoreGroupNotes implements Service.ListDatastoreGroupNotes. GET /admin/datastore/{store}/group-notes.
-func (s *service) ListDatastoreGroupNotes(ctx context.Context, store string, params *ListDatastoreGroupNotesParams) error {
+func (s *service) ListDatastoreGroupNotes(ctx context.Context, store string, params *ListDatastoreGroupNotesParams) (*ListDatastoreGroupNotesResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.ListDatastoreGroupNotes: ctx must not be nil")
+		return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/group-notes", url.PathEscape(store))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreGroupNotes: marshal params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreGroupNotes: decode params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.ListDatastoreGroupNotes: %w", err)
+		return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.ListDatastoreGroupNotes: nil response from client")
+		return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListDatastoreGroupNotesResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: re-marshal data: %w", err)
+	}
+	out := &ListDatastoreGroupNotesResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreGroupNotes: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // UpdateDatastoreGroupNotesParams is the request payload for UpdateDatastoreGroupNotes.
@@ -983,34 +1034,55 @@ type DeleteDatastoreNamespaceParams struct {
 	Ns string `json:"ns"`
 }
 
+// DeleteDatastoreNamespaceResponse mirrors the shape returned by DELETE /admin/datastore/{store}/namespace.
+type DeleteDatastoreNamespaceResponse struct {
+	// ProtectedSnapshots Protected snapshots that were kept.
+	ProtectedSnapshots client.PVEInt `json:"protected-snapshots"`
+	// RemovedGroups Backup groups that were removed.
+	RemovedGroups client.PVEInt `json:"removed-groups"`
+	// RemovedSnapshots Snapshots that were removed.
+	RemovedSnapshots client.PVEInt `json:"removed-snapshots"`
+}
+
 // DeleteDatastoreNamespace implements Service.DeleteDatastoreNamespace. DELETE /admin/datastore/{store}/namespace.
-func (s *service) DeleteDatastoreNamespace(ctx context.Context, store string, params *DeleteDatastoreNamespaceParams) error {
+func (s *service) DeleteDatastoreNamespace(ctx context.Context, store string, params *DeleteDatastoreNamespaceParams) (*DeleteDatastoreNamespaceResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.DeleteDatastoreNamespace: ctx must not be nil")
+		return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/namespace", url.PathEscape(store))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("admin.DeleteDatastoreNamespace: marshal params: %w", err)
+			return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("admin.DeleteDatastoreNamespace: decode params: %w", err)
+			return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.DeleteRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.DeleteDatastoreNamespace: %w", err)
+		return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.DeleteDatastoreNamespace: nil response from client")
+		return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: empty data in response (code=%d)", resp.Code)
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: re-marshal data: %w", err)
+	}
+	out := &DeleteDatastoreNamespaceResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.DeleteDatastoreNamespace: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListDatastoreNamespaceParams is the request payload for ListDatastoreNamespace.
@@ -1133,34 +1205,50 @@ type ListDatastoreNotesParams struct {
 	Ns *string `json:"ns,omitempty"`
 }
 
+// ListDatastoreNotesResponse is the raw JSON returned by GET /admin/datastore/{store}/notes.
+// The notes of the snapshot.
+type ListDatastoreNotesResponse = json.RawMessage
+
 // ListDatastoreNotes implements Service.ListDatastoreNotes. GET /admin/datastore/{store}/notes.
-func (s *service) ListDatastoreNotes(ctx context.Context, store string, params *ListDatastoreNotesParams) error {
+func (s *service) ListDatastoreNotes(ctx context.Context, store string, params *ListDatastoreNotesParams) (*ListDatastoreNotesResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.ListDatastoreNotes: ctx must not be nil")
+		return nil, fmt.Errorf("admin.ListDatastoreNotes: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/notes", url.PathEscape(store))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreNotes: marshal params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreNotes: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreNotes: decode params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreNotes: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.ListDatastoreNotes: %w", err)
+		return nil, fmt.Errorf("admin.ListDatastoreNotes: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.ListDatastoreNotes: nil response from client")
+		return nil, fmt.Errorf("admin.ListDatastoreNotes: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListDatastoreNotesResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreNotes: re-marshal data: %w", err)
+	}
+	out := &ListDatastoreNotesResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreNotes: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // UpdateDatastoreNotesParams is the request payload for UpdateDatastoreNotes.
@@ -1219,34 +1307,50 @@ type ListDatastoreProtectedParams struct {
 	Ns *string `json:"ns,omitempty"`
 }
 
+// ListDatastoreProtectedResponse is the raw JSON returned by GET /admin/datastore/{store}/protected.
+// Whether the snapshot is protected.
+type ListDatastoreProtectedResponse = json.RawMessage
+
 // ListDatastoreProtected implements Service.ListDatastoreProtected. GET /admin/datastore/{store}/protected.
-func (s *service) ListDatastoreProtected(ctx context.Context, store string, params *ListDatastoreProtectedParams) error {
+func (s *service) ListDatastoreProtected(ctx context.Context, store string, params *ListDatastoreProtectedParams) (*ListDatastoreProtectedResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.ListDatastoreProtected: ctx must not be nil")
+		return nil, fmt.Errorf("admin.ListDatastoreProtected: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/protected", url.PathEscape(store))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreProtected: marshal params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreProtected: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreProtected: decode params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreProtected: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.ListDatastoreProtected: %w", err)
+		return nil, fmt.Errorf("admin.ListDatastoreProtected: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.ListDatastoreProtected: nil response from client")
+		return nil, fmt.Errorf("admin.ListDatastoreProtected: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListDatastoreProtectedResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreProtected: re-marshal data: %w", err)
+	}
+	out := &ListDatastoreProtectedResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreProtected: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // UpdateDatastoreProtectedParams is the request payload for UpdateDatastoreProtected.
@@ -1489,34 +1593,50 @@ type ListDatastoreRrdParams struct {
 	Timeframe string `json:"timeframe"`
 }
 
+// ListDatastoreRrdResponse mirrors the shape returned by GET /admin/datastore/{store}/rrd.
+// One object per point in time, with "time" and each metric that has a value there.
+type ListDatastoreRrdResponse []json.RawMessage
+
 // ListDatastoreRrd implements Service.ListDatastoreRrd. GET /admin/datastore/{store}/rrd.
-func (s *service) ListDatastoreRrd(ctx context.Context, store string, params *ListDatastoreRrdParams) error {
+func (s *service) ListDatastoreRrd(ctx context.Context, store string, params *ListDatastoreRrdParams) (*ListDatastoreRrdResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.ListDatastoreRrd: ctx must not be nil")
+		return nil, fmt.Errorf("admin.ListDatastoreRrd: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/datastore/%s/rrd", url.PathEscape(store))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreRrd: marshal params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreRrd: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("admin.ListDatastoreRrd: decode params: %w", err)
+			return nil, fmt.Errorf("admin.ListDatastoreRrd: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.ListDatastoreRrd: %w", err)
+		return nil, fmt.Errorf("admin.ListDatastoreRrd: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.ListDatastoreRrd: nil response from client")
+		return nil, fmt.Errorf("admin.ListDatastoreRrd: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListDatastoreRrdResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreRrd: re-marshal data: %w", err)
+	}
+	out := &ListDatastoreRrdResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.ListDatastoreRrd: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // UpdateDatastoreS3RefreshResponse is the raw JSON returned by PUT /admin/datastore/{store}/s3-refresh.
@@ -2051,22 +2171,38 @@ func (s *service) GetPrune(ctx context.Context, id string) error {
 	return nil
 }
 
+// CreatePruneRunResponse is the raw JSON returned by POST /admin/prune/{id}/run.
+// Unique Process/Task Identifier
+type CreatePruneRunResponse = json.RawMessage
+
 // CreatePruneRun implements Service.CreatePruneRun. POST /admin/prune/{id}/run.
-func (s *service) CreatePruneRun(ctx context.Context, id string) error {
+func (s *service) CreatePruneRun(ctx context.Context, id string) (*CreatePruneRunResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.CreatePruneRun: ctx must not be nil")
+		return nil, fmt.Errorf("admin.CreatePruneRun: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/prune/%s/run", url.PathEscape(id))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.CreatePruneRun: %w", err)
+		return nil, fmt.Errorf("admin.CreatePruneRun: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.CreatePruneRun: nil response from client")
+		return nil, fmt.Errorf("admin.CreatePruneRun: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreatePruneRunResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.CreatePruneRun: re-marshal data: %w", err)
+	}
+	out := &CreatePruneRunResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.CreatePruneRun: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // GetS3 implements Service.GetS3. GET /admin/s3/{s3-endpoint-id}.
@@ -2235,22 +2371,38 @@ func (s *service) GetSync(ctx context.Context, id string) error {
 	return nil
 }
 
+// CreateSyncRunResponse is the raw JSON returned by POST /admin/sync/{id}/run.
+// Unique Process/Task Identifier
+type CreateSyncRunResponse = json.RawMessage
+
 // CreateSyncRun implements Service.CreateSyncRun. POST /admin/sync/{id}/run.
-func (s *service) CreateSyncRun(ctx context.Context, id string) error {
+func (s *service) CreateSyncRun(ctx context.Context, id string) (*CreateSyncRunResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.CreateSyncRun: ctx must not be nil")
+		return nil, fmt.Errorf("admin.CreateSyncRun: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/sync/%s/run", url.PathEscape(id))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.CreateSyncRun: %w", err)
+		return nil, fmt.Errorf("admin.CreateSyncRun: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.CreateSyncRun: nil response from client")
+		return nil, fmt.Errorf("admin.CreateSyncRun: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateSyncRunResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.CreateSyncRun: re-marshal data: %w", err)
+	}
+	out := &CreateSyncRunResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.CreateSyncRun: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListTrafficControlResponse mirrors the shape returned by GET /admin/traffic-control.
@@ -2357,20 +2509,36 @@ func (s *service) GetVerify(ctx context.Context, id string) error {
 	return nil
 }
 
+// CreateVerifyRunResponse is the raw JSON returned by POST /admin/verify/{id}/run.
+// Unique Process/Task Identifier
+type CreateVerifyRunResponse = json.RawMessage
+
 // CreateVerifyRun implements Service.CreateVerifyRun. POST /admin/verify/{id}/run.
-func (s *service) CreateVerifyRun(ctx context.Context, id string) error {
+func (s *service) CreateVerifyRun(ctx context.Context, id string) (*CreateVerifyRunResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("admin.CreateVerifyRun: ctx must not be nil")
+		return nil, fmt.Errorf("admin.CreateVerifyRun: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/admin/verify/%s/run", url.PathEscape(id))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("admin.CreateVerifyRun: %w", err)
+		return nil, fmt.Errorf("admin.CreateVerifyRun: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("admin.CreateVerifyRun: nil response from client")
+		return nil, fmt.Errorf("admin.CreateVerifyRun: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateVerifyRunResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("admin.CreateVerifyRun: re-marshal data: %w", err)
+	}
+	out := &CreateVerifyRunResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("admin.CreateVerifyRun: unmarshal data: %w", err)
+	}
+	return out, nil
 }

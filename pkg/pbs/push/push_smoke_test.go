@@ -153,9 +153,12 @@ func TestGenerated_Push_Methods(t *testing.T) {
 	t.Run("Push", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.Push(ctx, &push.PushParams{Remote: "sample-remote", RemoteStore: "sample-remote-store", Store: "sample-store"})
+		resp, err := svc.Push(ctx, &push.PushParams{Remote: "sample-remote", RemoteStore: "sample-remote-store", Store: "sample-store"})
 		if err != nil {
 			t.Fatalf("Push: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("Push: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -165,14 +168,14 @@ func TestGenerated_Push_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "store", "sample-store")
 
 		var nilCtx context.Context
-		if err := svc.Push(nilCtx, &push.PushParams{Remote: "sample-remote", RemoteStore: "sample-remote-store", Store: "sample-store"}); err == nil {
+		if _, err := svc.Push(nilCtx, &push.PushParams{Remote: "sample-remote", RemoteStore: "sample-remote-store", Store: "sample-store"}); err == nil {
 			t.Errorf("Push: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ErrorPath_POST", func(t *testing.T) {
 		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
 
-		err := svc.Push(ctx, &push.PushParams{Remote: "sample-remote", RemoteStore: "sample-remote-store", Store: "sample-store"})
+		_, err := svc.Push(ctx, &push.PushParams{Remote: "sample-remote", RemoteStore: "sample-remote-store", Store: "sample-store"})
 		if err == nil {
 			t.Fatalf("Push: expected error on 500 response, got nil")
 		}

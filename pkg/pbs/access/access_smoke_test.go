@@ -433,16 +433,19 @@ func TestGenerated_Access_Methods(t *testing.T) {
 	t.Run("GetTfa2", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.GetTfa2(ctx, "sample-userid", "sample-id")
+		resp, err := svc.GetTfa2(ctx, "sample-userid", "sample-id")
 		if err != nil {
 			t.Fatalf("GetTfa2: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("GetTfa2: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/access/tfa/sample-userid/sample-id")
 
 		var nilCtx context.Context
-		if err := svc.GetTfa2(nilCtx, "sample-userid", "sample-id"); err == nil {
+		if _, err := svc.GetTfa2(nilCtx, "sample-userid", "sample-id"); err == nil {
 			t.Errorf("GetTfa2: expected error for nil context, got nil")
 		}
 	})

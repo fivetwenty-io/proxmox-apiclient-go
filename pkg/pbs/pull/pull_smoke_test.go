@@ -153,9 +153,12 @@ func TestGenerated_Pull_Methods(t *testing.T) {
 	t.Run("Pull", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.Pull(ctx, &pull.PullParams{RemoteStore: "sample-remote-store", Store: "sample-store"})
+		resp, err := svc.Pull(ctx, &pull.PullParams{RemoteStore: "sample-remote-store", Store: "sample-store"})
 		if err != nil {
 			t.Fatalf("Pull: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("Pull: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -164,14 +167,14 @@ func TestGenerated_Pull_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "store", "sample-store")
 
 		var nilCtx context.Context
-		if err := svc.Pull(nilCtx, &pull.PullParams{RemoteStore: "sample-remote-store", Store: "sample-store"}); err == nil {
+		if _, err := svc.Pull(nilCtx, &pull.PullParams{RemoteStore: "sample-remote-store", Store: "sample-store"}); err == nil {
 			t.Errorf("Pull: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ErrorPath_POST", func(t *testing.T) {
 		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
 
-		err := svc.Pull(ctx, &pull.PullParams{RemoteStore: "sample-remote-store", Store: "sample-store"})
+		_, err := svc.Pull(ctx, &pull.PullParams{RemoteStore: "sample-remote-store", Store: "sample-store"})
 		if err == nil {
 			t.Fatalf("Pull: expected error on 500 response, got nil")
 		}

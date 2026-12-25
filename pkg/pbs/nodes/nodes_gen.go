@@ -25,7 +25,7 @@ var _ = strconv.Itoa
 type Service interface {
 	// ListNodes GET /nodes
 	// List Nodes (only for compatibility)
-	ListNodes(ctx context.Context) error
+	ListNodes(ctx context.Context) (*ListNodesResponse, error)
 	// GetNodes GET /nodes/{node}
 	// Directory index.
 	GetNodes(ctx context.Context, node string) error
@@ -82,10 +82,10 @@ type Service interface {
 	ListCertificatesAcme(ctx context.Context, node string) error
 	// CreateCertificatesAcmeCertificate POST /nodes/{node}/certificates/acme/certificate
 	// Order a new ACME certificate.
-	CreateCertificatesAcmeCertificate(ctx context.Context, node string, params *CreateCertificatesAcmeCertificateParams) error
+	CreateCertificatesAcmeCertificate(ctx context.Context, node string, params *CreateCertificatesAcmeCertificateParams) (*CreateCertificatesAcmeCertificateResponse, error)
 	// UpdateCertificatesAcmeCertificate PUT /nodes/{node}/certificates/acme/certificate
 	// Renew the current ACME certificate if it is within its renewal lead time (or always if the `force` parameter is set).
-	UpdateCertificatesAcmeCertificate(ctx context.Context, node string, params *UpdateCertificatesAcmeCertificateParams) error
+	UpdateCertificatesAcmeCertificate(ctx context.Context, node string, params *UpdateCertificatesAcmeCertificateParams) (*UpdateCertificatesAcmeCertificateResponse, error)
 	// DeleteCertificatesCustom DELETE /nodes/{node}/certificates/custom
 	// Delete the current certificate and regenerate a self signed one.
 	DeleteCertificatesCustom(ctx context.Context, node string, params *DeleteCertificatesCustomParams) error
@@ -157,7 +157,7 @@ type Service interface {
 	CreateNetwork(ctx context.Context, node string, params *CreateNetworkParams) error
 	// UpdateNetwork PUT /nodes/{node}/network
 	// Reload network configuration (requires ifupdown2).
-	UpdateNetwork(ctx context.Context, node string) error
+	UpdateNetwork(ctx context.Context, node string) (*UpdateNetworkResponse, error)
 	// DeleteNetwork2 DELETE /nodes/{node}/network/{iface}
 	// Remove network interface configuration.
 	DeleteNetwork2(ctx context.Context, node string, iface string, params *DeleteNetwork2Params) error
@@ -172,7 +172,7 @@ type Service interface {
 	ListReport(ctx context.Context, node string) (*ListReportResponse, error)
 	// ListRrd GET /nodes/{node}/rrd
 	// Read node stats
-	ListRrd(ctx context.Context, node string, params *ListRrdParams) error
+	ListRrd(ctx context.Context, node string, params *ListRrdParams) (*ListRrdResponse, error)
 	// ListServices GET /nodes/{node}/services
 	// Service list.
 	ListServices(ctx context.Context, node string) (*ListServicesResponse, error)
@@ -181,19 +181,19 @@ type Service interface {
 	GetServices(ctx context.Context, node string, service string) error
 	// CreateServicesReload POST /nodes/{node}/services/{service}/reload
 	// Reload service.
-	CreateServicesReload(ctx context.Context, node string, service string) error
+	CreateServicesReload(ctx context.Context, node string, service string) (*CreateServicesReloadResponse, error)
 	// CreateServicesRestart POST /nodes/{node}/services/{service}/restart
 	// Restart service.
-	CreateServicesRestart(ctx context.Context, node string, service string) error
+	CreateServicesRestart(ctx context.Context, node string, service string) (*CreateServicesRestartResponse, error)
 	// CreateServicesStart POST /nodes/{node}/services/{service}/start
 	// Start service.
-	CreateServicesStart(ctx context.Context, node string, service string) error
+	CreateServicesStart(ctx context.Context, node string, service string) (*CreateServicesStartResponse, error)
 	// ListServicesState GET /nodes/{node}/services/{service}/state
 	// Read service properties.
-	ListServicesState(ctx context.Context, node string, service string) error
+	ListServicesState(ctx context.Context, node string, service string) (*ListServicesStateResponse, error)
 	// CreateServicesStop POST /nodes/{node}/services/{service}/stop
 	// Stop service.
-	CreateServicesStop(ctx context.Context, node string, service string) error
+	CreateServicesStop(ctx context.Context, node string, service string) (*CreateServicesStopResponse, error)
 	// ListStatus GET /nodes/{node}/status
 	// Read node memory, CPU and (root) disk usage
 	ListStatus(ctx context.Context, node string) (*ListStatusResponse, error)
@@ -226,7 +226,7 @@ type Service interface {
 	GetTasks(ctx context.Context, node string, upid string) error
 	// ListTasksLog GET /nodes/{node}/tasks/{upid}/log
 	// Read the task log
-	ListTasksLog(ctx context.Context, node string, upid string, params *ListTasksLogParams) error
+	ListTasksLog(ctx context.Context, node string, upid string, params *ListTasksLogParams) (*ListTasksLogResponse, error)
 	// ListTasksStatus GET /nodes/{node}/tasks/{upid}/status
 	// Get task status.
 	ListTasksStatus(ctx context.Context, node string, upid string) (*ListTasksStatusResponse, error)
@@ -258,22 +258,38 @@ type service struct {
 	c client.Client
 }
 
+// ListNodesResponse mirrors the shape returned by GET /nodes.
+// A single object with the "node" name.
+type ListNodesResponse []json.RawMessage
+
 // ListNodes implements Service.ListNodes. GET /nodes.
-func (s *service) ListNodes(ctx context.Context) error {
+func (s *service) ListNodes(ctx context.Context) (*ListNodesResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.ListNodes: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.ListNodes: ctx must not be nil")
 	}
 	path := "/nodes"
 	var body map[string]interface{}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.ListNodes: %w", err)
+		return nil, fmt.Errorf("nodes.ListNodes: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.ListNodes: nil response from client")
+		return nil, fmt.Errorf("nodes.ListNodes: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListNodesResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListNodes: re-marshal data: %w", err)
+	}
+	out := &ListNodesResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListNodes: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // GetNodes implements Service.GetNodes. GET /nodes/{node}.
@@ -1114,34 +1130,50 @@ type CreateCertificatesAcmeCertificateParams struct {
 	Force *bool `json:"force,omitempty"`
 }
 
+// CreateCertificatesAcmeCertificateResponse is the raw JSON returned by POST /nodes/{node}/certificates/acme/certificate.
+// Unique Process/Task Identifier
+type CreateCertificatesAcmeCertificateResponse = json.RawMessage
+
 // CreateCertificatesAcmeCertificate implements Service.CreateCertificatesAcmeCertificate. POST /nodes/{node}/certificates/acme/certificate.
-func (s *service) CreateCertificatesAcmeCertificate(ctx context.Context, node string, params *CreateCertificatesAcmeCertificateParams) error {
+func (s *service) CreateCertificatesAcmeCertificate(ctx context.Context, node string, params *CreateCertificatesAcmeCertificateParams) (*CreateCertificatesAcmeCertificateResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/certificates/acme/certificate", url.PathEscape(node))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: marshal params: %w", err)
+			return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: decode params: %w", err)
+			return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: %w", err)
+		return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: nil response from client")
+		return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateCertificatesAcmeCertificateResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: re-marshal data: %w", err)
+	}
+	out := &CreateCertificatesAcmeCertificateResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateCertificatesAcmeCertificate: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // UpdateCertificatesAcmeCertificateParams is the request payload for UpdateCertificatesAcmeCertificate.
@@ -1150,34 +1182,50 @@ type UpdateCertificatesAcmeCertificateParams struct {
 	Force *bool `json:"force,omitempty"`
 }
 
+// UpdateCertificatesAcmeCertificateResponse is the raw JSON returned by PUT /nodes/{node}/certificates/acme/certificate.
+// Unique Process/Task Identifier
+type UpdateCertificatesAcmeCertificateResponse = json.RawMessage
+
 // UpdateCertificatesAcmeCertificate implements Service.UpdateCertificatesAcmeCertificate. PUT /nodes/{node}/certificates/acme/certificate.
-func (s *service) UpdateCertificatesAcmeCertificate(ctx context.Context, node string, params *UpdateCertificatesAcmeCertificateParams) error {
+func (s *service) UpdateCertificatesAcmeCertificate(ctx context.Context, node string, params *UpdateCertificatesAcmeCertificateParams) (*UpdateCertificatesAcmeCertificateResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/certificates/acme/certificate", url.PathEscape(node))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: marshal params: %w", err)
+			return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: decode params: %w", err)
+			return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: %w", err)
+		return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: nil response from client")
+		return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := UpdateCertificatesAcmeCertificateResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: re-marshal data: %w", err)
+	}
+	out := &UpdateCertificatesAcmeCertificateResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.UpdateCertificatesAcmeCertificate: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // DeleteCertificatesCustomParams is the request payload for DeleteCertificatesCustom.
@@ -2250,22 +2298,38 @@ func (s *service) CreateNetwork(ctx context.Context, node string, params *Create
 	return nil
 }
 
+// UpdateNetworkResponse is the raw JSON returned by PUT /nodes/{node}/network.
+// Unique Process/Task Identifier
+type UpdateNetworkResponse = json.RawMessage
+
 // UpdateNetwork implements Service.UpdateNetwork. PUT /nodes/{node}/network.
-func (s *service) UpdateNetwork(ctx context.Context, node string) error {
+func (s *service) UpdateNetwork(ctx context.Context, node string) (*UpdateNetworkResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.UpdateNetwork: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.UpdateNetwork: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/network", url.PathEscape(node))
 	var body map[string]interface{}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.UpdateNetwork: %w", err)
+		return nil, fmt.Errorf("nodes.UpdateNetwork: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.UpdateNetwork: nil response from client")
+		return nil, fmt.Errorf("nodes.UpdateNetwork: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := UpdateNetworkResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.UpdateNetwork: re-marshal data: %w", err)
+	}
+	out := &UpdateNetworkResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.UpdateNetwork: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // DeleteNetwork2Params is the request payload for DeleteNetwork2.
@@ -2504,34 +2568,50 @@ type ListRrdParams struct {
 	Timeframe string `json:"timeframe"`
 }
 
+// ListRrdResponse mirrors the shape returned by GET /nodes/{node}/rrd.
+// One object per point in time, with "time" and each metric that has a value there.
+type ListRrdResponse []json.RawMessage
+
 // ListRrd implements Service.ListRrd. GET /nodes/{node}/rrd.
-func (s *service) ListRrd(ctx context.Context, node string, params *ListRrdParams) error {
+func (s *service) ListRrd(ctx context.Context, node string, params *ListRrdParams) (*ListRrdResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.ListRrd: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.ListRrd: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/rrd", url.PathEscape(node))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("nodes.ListRrd: marshal params: %w", err)
+			return nil, fmt.Errorf("nodes.ListRrd: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("nodes.ListRrd: decode params: %w", err)
+			return nil, fmt.Errorf("nodes.ListRrd: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.ListRrd: %w", err)
+		return nil, fmt.Errorf("nodes.ListRrd: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.ListRrd: nil response from client")
+		return nil, fmt.Errorf("nodes.ListRrd: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListRrdResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListRrd: re-marshal data: %w", err)
+	}
+	out := &ListRrdResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListRrd: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListServicesResponse mirrors the shape returned by GET /nodes/{node}/services.
@@ -2586,94 +2666,184 @@ func (s *service) GetServices(ctx context.Context, node string, service string) 
 	return nil
 }
 
+// CreateServicesReloadResponse is the raw JSON returned by POST /nodes/{node}/services/{service}/reload.
+// Unique Process/Task Identifier
+type CreateServicesReloadResponse = json.RawMessage
+
 // CreateServicesReload implements Service.CreateServicesReload. POST /nodes/{node}/services/{service}/reload.
-func (s *service) CreateServicesReload(ctx context.Context, node string, service string) error {
+func (s *service) CreateServicesReload(ctx context.Context, node string, service string) (*CreateServicesReloadResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.CreateServicesReload: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.CreateServicesReload: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/services/%s/reload", url.PathEscape(node), url.PathEscape(service))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.CreateServicesReload: %w", err)
+		return nil, fmt.Errorf("nodes.CreateServicesReload: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.CreateServicesReload: nil response from client")
+		return nil, fmt.Errorf("nodes.CreateServicesReload: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateServicesReloadResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesReload: re-marshal data: %w", err)
+	}
+	out := &CreateServicesReloadResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesReload: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
+// CreateServicesRestartResponse is the raw JSON returned by POST /nodes/{node}/services/{service}/restart.
+// Unique Process/Task Identifier
+type CreateServicesRestartResponse = json.RawMessage
+
 // CreateServicesRestart implements Service.CreateServicesRestart. POST /nodes/{node}/services/{service}/restart.
-func (s *service) CreateServicesRestart(ctx context.Context, node string, service string) error {
+func (s *service) CreateServicesRestart(ctx context.Context, node string, service string) (*CreateServicesRestartResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.CreateServicesRestart: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.CreateServicesRestart: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/services/%s/restart", url.PathEscape(node), url.PathEscape(service))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.CreateServicesRestart: %w", err)
+		return nil, fmt.Errorf("nodes.CreateServicesRestart: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.CreateServicesRestart: nil response from client")
+		return nil, fmt.Errorf("nodes.CreateServicesRestart: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateServicesRestartResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesRestart: re-marshal data: %w", err)
+	}
+	out := &CreateServicesRestartResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesRestart: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
+// CreateServicesStartResponse is the raw JSON returned by POST /nodes/{node}/services/{service}/start.
+// Unique Process/Task Identifier
+type CreateServicesStartResponse = json.RawMessage
+
 // CreateServicesStart implements Service.CreateServicesStart. POST /nodes/{node}/services/{service}/start.
-func (s *service) CreateServicesStart(ctx context.Context, node string, service string) error {
+func (s *service) CreateServicesStart(ctx context.Context, node string, service string) (*CreateServicesStartResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.CreateServicesStart: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.CreateServicesStart: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/services/%s/start", url.PathEscape(node), url.PathEscape(service))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.CreateServicesStart: %w", err)
+		return nil, fmt.Errorf("nodes.CreateServicesStart: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.CreateServicesStart: nil response from client")
+		return nil, fmt.Errorf("nodes.CreateServicesStart: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateServicesStartResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesStart: re-marshal data: %w", err)
+	}
+	out := &CreateServicesStartResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesStart: unmarshal data: %w", err)
+	}
+	return out, nil
+}
+
+// ListServicesStateResponse mirrors the shape returned by GET /nodes/{node}/services/{service}/state.
+type ListServicesStateResponse struct {
+	// Desc Description of the service.
+	Desc string `json:"desc"`
+	// Name Name of the systemd unit.
+	Name string `json:"name"`
+	// Service Service ID.
+	Service string `json:"service"`
+	// State The systemd sub state, such as running or dead.
+	State string `json:"state"`
+	// UnitState The systemd unit file state, such as enabled.
+	UnitState string `json:"unit-state"`
 }
 
 // ListServicesState implements Service.ListServicesState. GET /nodes/{node}/services/{service}/state.
-func (s *service) ListServicesState(ctx context.Context, node string, service string) error {
+func (s *service) ListServicesState(ctx context.Context, node string, service string) (*ListServicesStateResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.ListServicesState: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.ListServicesState: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/services/%s/state", url.PathEscape(node), url.PathEscape(service))
 	var body map[string]interface{}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.ListServicesState: %w", err)
+		return nil, fmt.Errorf("nodes.ListServicesState: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.ListServicesState: nil response from client")
+		return nil, fmt.Errorf("nodes.ListServicesState: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListServicesStateResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListServicesState: re-marshal data: %w", err)
+	}
+	out := &ListServicesStateResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListServicesState: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
+// CreateServicesStopResponse is the raw JSON returned by POST /nodes/{node}/services/{service}/stop.
+// Unique Process/Task Identifier
+type CreateServicesStopResponse = json.RawMessage
+
 // CreateServicesStop implements Service.CreateServicesStop. POST /nodes/{node}/services/{service}/stop.
-func (s *service) CreateServicesStop(ctx context.Context, node string, service string) error {
+func (s *service) CreateServicesStop(ctx context.Context, node string, service string) (*CreateServicesStopResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.CreateServicesStop: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.CreateServicesStop: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/services/%s/stop", url.PathEscape(node), url.PathEscape(service))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.CreateServicesStop: %w", err)
+		return nil, fmt.Errorf("nodes.CreateServicesStop: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.CreateServicesStop: nil response from client")
+		return nil, fmt.Errorf("nodes.CreateServicesStop: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateServicesStopResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesStop: re-marshal data: %w", err)
+	}
+	out := &CreateServicesStopResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.CreateServicesStop: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListStatusResponse mirrors the shape returned by GET /nodes/{node}/status.
@@ -3092,34 +3262,49 @@ type ListTasksLogParams struct {
 	TestStatus *bool `json:"test-status,omitempty"`
 }
 
+// ListTasksLogResponse mirrors the shape returned by GET /nodes/{node}/tasks/{upid}/log.
+type ListTasksLogResponse []json.RawMessage
+
 // ListTasksLog implements Service.ListTasksLog. GET /nodes/{node}/tasks/{upid}/log.
-func (s *service) ListTasksLog(ctx context.Context, node string, upid string, params *ListTasksLogParams) error {
+func (s *service) ListTasksLog(ctx context.Context, node string, upid string, params *ListTasksLogParams) (*ListTasksLogResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("nodes.ListTasksLog: ctx must not be nil")
+		return nil, fmt.Errorf("nodes.ListTasksLog: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/nodes/%s/tasks/%s/log", url.PathEscape(node), url.PathEscape(upid))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("nodes.ListTasksLog: marshal params: %w", err)
+			return nil, fmt.Errorf("nodes.ListTasksLog: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("nodes.ListTasksLog: decode params: %w", err)
+			return nil, fmt.Errorf("nodes.ListTasksLog: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("nodes.ListTasksLog: %w", err)
+		return nil, fmt.Errorf("nodes.ListTasksLog: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("nodes.ListTasksLog: nil response from client")
+		return nil, fmt.Errorf("nodes.ListTasksLog: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListTasksLogResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListTasksLog: re-marshal data: %w", err)
+	}
+	out := &ListTasksLogResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("nodes.ListTasksLog: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListTasksStatusResponse mirrors the shape returned by GET /nodes/{node}/tasks/{upid}/status.

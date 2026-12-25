@@ -188,16 +188,19 @@ func TestGenerated_Status_Methods(t *testing.T) {
 	t.Run("ListMetrics", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListMetrics(ctx, &status.ListMetricsParams{})
+		resp, err := svc.ListMetrics(ctx, &status.ListMetricsParams{})
 		if err != nil {
 			t.Fatalf("ListMetrics: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListMetrics: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/status/metrics")
 
 		var nilCtx context.Context
-		if err := svc.ListMetrics(nilCtx, &status.ListMetricsParams{}); err == nil {
+		if _, err := svc.ListMetrics(nilCtx, &status.ListMetricsParams{}); err == nil {
 			t.Errorf("ListMetrics: expected error for nil context, got nil")
 		}
 	})

@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- 33 Proxmox Backup Server calls no longer drop their result. The PBS specification says that they return nothing, but the server sends data, so we now take the response types from the PBS 4.2.16 source. Each of these methods used to return only an error and now returns a response as well. This change breaks callers at compile time, and it also breaks custom implementations and mocks of the `Service` interfaces.
+  - These calls return the ID of the task they start: `pull.Pull`, `push.Push`, `admin.CreatePruneRun`, `admin.CreateSyncRun`, `admin.CreateVerifyRun`, `config.CreateAcmeAccount`, `config.UpdateAcmeAccount`, `config.DeleteAcmeAccount`, `config.CreateDatastore`, `nodes.CreateCertificatesAcmeCertificate`, `nodes.UpdateCertificatesAcmeCertificate`, `nodes.UpdateNetwork`, `nodes.CreateServicesReload`, `nodes.CreateServicesRestart`, `nodes.CreateServicesStart`, `nodes.CreateServicesStop`, and `tape.CreateBackup2`.
+  - These calls return a single value: `admin.ListDatastoreNotes`, `admin.ListDatastoreGroupNotes`, `admin.ListDatastoreProtected`, and `tape.ListMediaListStatus`.
+  - These calls return a list: `admin.ListDatastoreCatalog`, `admin.ListDatastoreRrd`, `config.ListS3ListBuckets`, `nodes.ListNodes`, `nodes.ListRrd`, and `nodes.ListTasksLog`.
+  - These calls return a struct: `access.GetTfa2`, `admin.DeleteDatastoreNamespace`, `admin.ListDatastoreActiveOperations`, `config.CreateEncryptionKeys`, `nodes.ListServicesState`, and `status.ListMetrics`. The response of `config.CreateEncryptionKeys` holds the secret key, so keep it out of logs.
+
 ## [v3.15.0] — 2026-12-24
 
 ### Added

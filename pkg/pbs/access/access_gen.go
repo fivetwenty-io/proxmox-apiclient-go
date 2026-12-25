@@ -70,7 +70,7 @@ type Service interface {
 	DeleteTfa(ctx context.Context, userid string, id string, params *DeleteTfaParams) error
 	// GetTfa2 GET /access/tfa/{userid}/{id}
 	// Get a single TFA entry.
-	GetTfa2(ctx context.Context, userid string, id string) error
+	GetTfa2(ctx context.Context, userid string, id string) (*GetTfa2Response, error)
 	// UpdateTfa PUT /access/tfa/{userid}/{id}
 	// Update user's TFA entry description.
 	UpdateTfa(ctx context.Context, userid string, id string, params *UpdateTfaParams) error
@@ -779,22 +779,47 @@ func (s *service) DeleteTfa(ctx context.Context, userid string, id string, param
 	return nil
 }
 
+// GetTfa2Response mirrors the shape returned by GET /access/tfa/{userid}/{id}.
+type GetTfa2Response struct {
+	// Created Creation time of this entry as unix epoch.
+	Created client.PVEInt `json:"created"`
+	// Description User chosen description. The server leaves it out when it is empty.
+	Description *string `json:"description,omitempty"`
+	// Enable The server sends this only for a disabled entry, so nil means enabled.
+	Enable *client.PVEBool `json:"enable,omitempty"`
+	// Id The id used to reference this entry.
+	Id string `json:"id"`
+	// Type One of totp, u2f, webauthn, recovery, or yubico.
+	Type string `json:"type"`
+}
+
 // GetTfa2 implements Service.GetTfa2. GET /access/tfa/{userid}/{id}.
-func (s *service) GetTfa2(ctx context.Context, userid string, id string) error {
+func (s *service) GetTfa2(ctx context.Context, userid string, id string) (*GetTfa2Response, error) {
 	if ctx == nil {
-		return fmt.Errorf("access.GetTfa2: ctx must not be nil")
+		return nil, fmt.Errorf("access.GetTfa2: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/access/tfa/%s/%s", url.PathEscape(userid), url.PathEscape(id))
 	var body map[string]interface{}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("access.GetTfa2: %w", err)
+		return nil, fmt.Errorf("access.GetTfa2: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("access.GetTfa2: nil response from client")
+		return nil, fmt.Errorf("access.GetTfa2: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		return nil, fmt.Errorf("access.GetTfa2: empty data in response (code=%d)", resp.Code)
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("access.GetTfa2: re-marshal data: %w", err)
+	}
+	out := &GetTfa2Response{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("access.GetTfa2: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // UpdateTfaParams is the request payload for UpdateTfa.

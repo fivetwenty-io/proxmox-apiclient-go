@@ -269,9 +269,9 @@ var pendingItemsSchema = &schema{
 }
 
 // taskLogLinesSchema mirrors PVE's GET /nodes/{node}/tasks/{upid}/log: an
-// array of {n, t} log-line objects. Used below for the PDM-native task-log
-// endpoint, whose own apidoc entry documents the response envelope with a
-// single line in place of the array.
+// array of {n, t} log-line objects. Used below for the task logs of PBS, whose
+// apidoc entry says null, and of PDM, whose entry documents the response
+// envelope with a single line in place of the array.
 //
 //nolint:gochecknoglobals // hand-authored override schema, read-only after init
 var taskLogLinesSchema = &schema{
@@ -376,6 +376,21 @@ var pveReturnsOverrides = map[string]*schema{
 	keyNodesJournal: journalLinesSchema,
 }
 
+// upidSchema is the response of the PBS calls that start a worker task.
+//
+//nolint:gochecknoglobals // hand-authored override schema, read-only after init
+var upidSchema = &schema{Type: schemaTypeString, Description: "Unique Process/Task Identifier"}
+
+// rrdPointsSchema is the response of the PBS RRD calls. Each point carries
+// "time" plus the metrics that have a value at that time.
+//
+//nolint:gochecknoglobals // hand-authored override schema, read-only after init
+var rrdPointsSchema = &schema{
+	Type:        schemaTypeArray,
+	Items:       &schema{Type: schemaTypeObject},
+	Description: "One object per point in time, with \"time\" and each metric that has a value there.",
+}
+
 // pbsReturnsOverrides supplies the correct "returns" schema for PBS
 // endpoints whose vendored _data/pbs-apidoc.json entry is wrong. Consulted
 // in collectEndpoints exactly like pdmReturnsOverrides.
@@ -393,6 +408,129 @@ var pbsReturnsOverrides = map[string]*schema{
 	// emits "returns": {"type": "null"} for it. The body is unchanged:
 	// the standard envelope around an array of lines.
 	keyNodesJournal: journalLinesSchema,
+	// The task log is streamed by an AsyncHttp handler too.
+	"GET /nodes/{node}/tasks/{upid}/log": taskLogLinesSchema,
+
+	// The handlers below return data but declare no return type, so the
+	// schema macro emits "returns": {"type": "null"} for them. The shapes
+	// come from the handlers' Rust return types in proxmox-backup 4.2.16.
+	"POST /admin/prune/{id}/run":                       upidSchema,
+	"POST /admin/sync/{id}/run":                        upidSchema,
+	"POST /admin/verify/{id}/run":                      upidSchema,
+	"POST /config/acme/account":                        upidSchema,
+	"PUT /config/acme/account/{name}":                  upidSchema,
+	"DELETE /config/acme/account/{name}":               upidSchema,
+	"POST /config/datastore":                           upidSchema,
+	"POST /nodes/{node}/certificates/acme/certificate": upidSchema,
+	"PUT /nodes/{node}/certificates/acme/certificate":  upidSchema,
+	"PUT /nodes/{node}/network":                        upidSchema,
+	"POST /nodes/{node}/services/{service}/reload":     upidSchema,
+	"POST /nodes/{node}/services/{service}/restart":    upidSchema,
+	"POST /nodes/{node}/services/{service}/start":      upidSchema,
+	"POST /nodes/{node}/services/{service}/stop":       upidSchema,
+	"POST /pull":             upidSchema,
+	"POST /push":             upidSchema,
+	"POST /tape/backup/{id}": upidSchema,
+
+	"GET /admin/datastore/{store}/group-notes": {
+		Type: schemaTypeString, Description: "The notes of the backup group.",
+	},
+	"GET /admin/datastore/{store}/notes": {
+		Type: schemaTypeString, Description: "The notes of the snapshot.",
+	},
+	"GET /admin/datastore/{store}/protected": {
+		Type: schemaTypeBoolean, Description: "Whether the snapshot is protected.",
+	},
+	"GET /tape/media/list/{uuid}/status": {
+		Type: schemaTypeString, Description: "One of writable, full, unknown, damaged, or retired.",
+	},
+
+	"GET /admin/datastore/{store}/rrd": rrdPointsSchema,
+	"GET /nodes/{node}/rrd":            rrdPointsSchema,
+	"GET /admin/datastore/{store}/catalog": {
+		Type:  schemaTypeArray,
+		Items: &schema{Type: schemaTypeObject},
+		Description: "One object per entry, with \"filepath\" (Base64), \"text\", \"type\", \"leaf\", " +
+			"and for files \"size\" and \"mtime\".",
+	},
+	"GET /config/s3/{id}/list-buckets": {
+		Type:        schemaTypeArray,
+		Items:       &schema{Type: schemaTypeObject},
+		Description: "One object per bucket, with its \"name\".",
+	},
+	"GET /nodes": {
+		Type:        schemaTypeArray,
+		Items:       &schema{Type: schemaTypeObject},
+		Description: "A single object with the \"node\" name.",
+	},
+
+	"GET /access/tfa/{userid}/{id}": {
+		Type: schemaTypeObject,
+		Properties: map[string]*schema{
+			"created": {Type: schemaTypeInteger, Description: "Creation time of this entry as unix epoch."},
+			"description": {
+				Type: schemaTypeString, Optional: schemaOptional,
+				Description: "User chosen description. The server leaves it out when it is empty.",
+			},
+			"enable": {
+				Type: schemaTypeBoolean, Optional: schemaOptional,
+				Description: "The server sends this only for a disabled entry, so nil means enabled.",
+			},
+			"id":   {Type: schemaTypeString, Description: "The id used to reference this entry."},
+			"type": {Type: schemaTypeString, Description: "One of totp, u2f, webauthn, recovery, or yubico."},
+		},
+	},
+	"GET /admin/datastore/{store}/active-operations": {
+		Type: schemaTypeObject,
+		Properties: map[string]*schema{
+			"read":  {Type: schemaTypeInteger, Description: "Number of active read operations."},
+			"write": {Type: schemaTypeInteger, Description: "Number of active write operations."},
+		},
+	},
+	"DELETE /admin/datastore/{store}/namespace": {
+		Type: schemaTypeObject,
+		Properties: map[string]*schema{
+			"protected-snapshots": {Type: schemaTypeInteger, Description: "Protected snapshots that were kept."},
+			"removed-groups":      {Type: schemaTypeInteger, Description: "Backup groups that were removed."},
+			"removed-snapshots":   {Type: schemaTypeInteger, Description: "Snapshots that were removed."},
+		},
+	},
+	"POST /config/encryption-keys": {
+		Type:        schemaTypeObject,
+		Description: "The stored key. Data holds the secret key material, so keep it out of logs.",
+		Properties: map[string]*schema{
+			"created":     {Type: schemaTypeString, Description: "Creation time in RFC 3339 format."},
+			"data":        {Type: schemaTypeString, Description: "The key itself, encoded as Base64."},
+			"fingerprint": {Type: schemaTypeString, Optional: schemaOptional, Description: "The key fingerprint."},
+			"hint":        {Type: schemaTypeString, Optional: schemaOptional, Description: "Password hint."},
+			"kdf": {
+				Type: schemaTypeObject, Optional: schemaOptional,
+				Description: "Key derivation settings, or null for a key without a password.",
+			},
+			"modified": {Type: schemaTypeString, Description: "Modification time in RFC 3339 format."},
+		},
+	},
+	// The handler answers null when systemd has no description of the unit.
+	"GET /nodes/{node}/services/{service}/state": {
+		Type:     schemaTypeObject,
+		Optional: schemaOptional,
+		Properties: map[string]*schema{
+			"desc":       {Type: schemaTypeString, Description: "Description of the service."},
+			"name":       {Type: schemaTypeString, Description: "Name of the systemd unit."},
+			"service":    {Type: schemaTypeString, Description: "Service ID."},
+			"state":      {Type: schemaTypeString, Description: "The systemd sub state, such as running or dead."},
+			"unit-state": {Type: schemaTypeString, Description: "The systemd unit file state, such as enabled."},
+		},
+	},
+	"GET /status/metrics": {
+		Type: schemaTypeObject,
+		Properties: map[string]*schema{
+			"data": {
+				Type: schemaTypeArray, Items: &schema{Type: schemaTypeObject},
+				Description: "One object per data point, with \"id\", \"metric\", \"timestamp\", \"type\", and \"value\".",
+			},
+		},
+	},
 }
 
 // pdmReturnsOverrides supplies the correct "returns" schema for PDM

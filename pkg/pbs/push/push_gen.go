@@ -25,7 +25,7 @@ var _ = strconv.Itoa
 type Service interface {
 	// Push POST /push
 	// Push store to other repository
-	Push(ctx context.Context, params *PushParams) error
+	Push(ctx context.Context, params *PushParams) (*PushResponse, error)
 }
 
 // New constructs a Service backed by the given pkg/client.Client.
@@ -80,32 +80,48 @@ type PushParams struct {
 	WorkerThreads *int64 `json:"worker-threads,omitempty"`
 }
 
+// PushResponse is the raw JSON returned by POST /push.
+// Unique Process/Task Identifier
+type PushResponse = json.RawMessage
+
 // Push implements Service.Push. POST /push.
-func (s *service) Push(ctx context.Context, params *PushParams) error {
+func (s *service) Push(ctx context.Context, params *PushParams) (*PushResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("push.Push: ctx must not be nil")
+		return nil, fmt.Errorf("push.Push: ctx must not be nil")
 	}
 	path := "/push"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("push.Push: marshal params: %w", err)
+			return nil, fmt.Errorf("push.Push: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("push.Push: decode params: %w", err)
+			return nil, fmt.Errorf("push.Push: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("push.Push: %w", err)
+		return nil, fmt.Errorf("push.Push: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("push.Push: nil response from client")
+		return nil, fmt.Errorf("push.Push: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := PushResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("push.Push: re-marshal data: %w", err)
+	}
+	out := &PushResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("push.Push: unmarshal data: %w", err)
+	}
+	return out, nil
 }

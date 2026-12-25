@@ -34,7 +34,7 @@ type Service interface {
 	CreateBackup(ctx context.Context, params *CreateBackupParams) (*CreateBackupResponse, error)
 	// CreateBackup2 POST /tape/backup/{id}
 	// Runs a tape backup job manually.
-	CreateBackup2(ctx context.Context, id string) error
+	CreateBackup2(ctx context.Context, id string) (*CreateBackup2Response, error)
 	// ListChanger GET /tape/changer
 	// List changers
 	ListChanger(ctx context.Context) (*ListChangerResponse, error)
@@ -124,7 +124,7 @@ type Service interface {
 	GetMediaList(ctx context.Context, uuid string) error
 	// ListMediaListStatus GET /tape/media/list/{uuid}/status
 	// Get current media status
-	ListMediaListStatus(ctx context.Context, uuid string) error
+	ListMediaListStatus(ctx context.Context, uuid string) (*ListMediaListStatusResponse, error)
 	// CreateMediaListStatus POST /tape/media/list/{uuid}/status
 	// Update media status (None, 'full', 'damaged' or 'retired')  It is not allowed to set status to 'writable' or 'unknown' (those are internally managed states).
 	CreateMediaListStatus(ctx context.Context, uuid string, params *CreateMediaListStatusParams) error
@@ -287,22 +287,38 @@ func (s *service) CreateBackup(ctx context.Context, params *CreateBackupParams) 
 	return out, nil
 }
 
+// CreateBackup2Response is the raw JSON returned by POST /tape/backup/{id}.
+// Unique Process/Task Identifier
+type CreateBackup2Response = json.RawMessage
+
 // CreateBackup2 implements Service.CreateBackup2. POST /tape/backup/{id}.
-func (s *service) CreateBackup2(ctx context.Context, id string) error {
+func (s *service) CreateBackup2(ctx context.Context, id string) (*CreateBackup2Response, error) {
 	if ctx == nil {
-		return fmt.Errorf("tape.CreateBackup2: ctx must not be nil")
+		return nil, fmt.Errorf("tape.CreateBackup2: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/tape/backup/%s", url.PathEscape(id))
 	var body map[string]interface{}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("tape.CreateBackup2: %w", err)
+		return nil, fmt.Errorf("tape.CreateBackup2: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("tape.CreateBackup2: nil response from client")
+		return nil, fmt.Errorf("tape.CreateBackup2: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateBackup2Response{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("tape.CreateBackup2: re-marshal data: %w", err)
+	}
+	out := &CreateBackup2Response{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("tape.CreateBackup2: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListChangerResponse mirrors the shape returned by GET /tape/changer.
@@ -1607,22 +1623,38 @@ func (s *service) GetMediaList(ctx context.Context, uuid string) error {
 	return nil
 }
 
+// ListMediaListStatusResponse is the raw JSON returned by GET /tape/media/list/{uuid}/status.
+// One of writable, full, unknown, damaged, or retired.
+type ListMediaListStatusResponse = json.RawMessage
+
 // ListMediaListStatus implements Service.ListMediaListStatus. GET /tape/media/list/{uuid}/status.
-func (s *service) ListMediaListStatus(ctx context.Context, uuid string) error {
+func (s *service) ListMediaListStatus(ctx context.Context, uuid string) (*ListMediaListStatusResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("tape.ListMediaListStatus: ctx must not be nil")
+		return nil, fmt.Errorf("tape.ListMediaListStatus: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/tape/media/list/%s/status", url.PathEscape(uuid))
 	var body map[string]interface{}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("tape.ListMediaListStatus: %w", err)
+		return nil, fmt.Errorf("tape.ListMediaListStatus: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("tape.ListMediaListStatus: nil response from client")
+		return nil, fmt.Errorf("tape.ListMediaListStatus: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListMediaListStatusResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("tape.ListMediaListStatus: re-marshal data: %w", err)
+	}
+	out := &ListMediaListStatusResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("tape.ListMediaListStatus: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // CreateMediaListStatusParams is the request payload for CreateMediaListStatus.

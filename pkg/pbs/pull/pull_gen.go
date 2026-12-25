@@ -25,7 +25,7 @@ var _ = strconv.Itoa
 type Service interface {
 	// Pull POST /pull
 	// Sync store from other repository
-	Pull(ctx context.Context, params *PullParams) error
+	Pull(ctx context.Context, params *PullParams) (*PullResponse, error)
 }
 
 // New constructs a Service backed by the given pkg/client.Client.
@@ -82,32 +82,48 @@ type PullParams struct {
 	WorkerThreads *int64 `json:"worker-threads,omitempty"`
 }
 
+// PullResponse is the raw JSON returned by POST /pull.
+// Unique Process/Task Identifier
+type PullResponse = json.RawMessage
+
 // Pull implements Service.Pull. POST /pull.
-func (s *service) Pull(ctx context.Context, params *PullParams) error {
+func (s *service) Pull(ctx context.Context, params *PullParams) (*PullResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("pull.Pull: ctx must not be nil")
+		return nil, fmt.Errorf("pull.Pull: ctx must not be nil")
 	}
 	path := "/pull"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("pull.Pull: marshal params: %w", err)
+			return nil, fmt.Errorf("pull.Pull: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("pull.Pull: decode params: %w", err)
+			return nil, fmt.Errorf("pull.Pull: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("pull.Pull: %w", err)
+		return nil, fmt.Errorf("pull.Pull: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("pull.Pull: nil response from client")
+		return nil, fmt.Errorf("pull.Pull: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := PullResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pull.Pull: re-marshal data: %w", err)
+	}
+	out := &PullResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pull.Pull: unmarshal data: %w", err)
+	}
+	return out, nil
 }

@@ -204,25 +204,31 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("ListDatastoreActiveOperations", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListDatastoreActiveOperations(ctx, "sample-store")
+		resp, err := svc.ListDatastoreActiveOperations(ctx, "sample-store")
 		if err != nil {
 			t.Fatalf("ListDatastoreActiveOperations: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListDatastoreActiveOperations: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/admin/datastore/sample-store/active-operations")
 
 		var nilCtx context.Context
-		if err := svc.ListDatastoreActiveOperations(nilCtx, "sample-store"); err == nil {
+		if _, err := svc.ListDatastoreActiveOperations(nilCtx, "sample-store"); err == nil {
 			t.Errorf("ListDatastoreActiveOperations: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListDatastoreCatalog", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		err := svc.ListDatastoreCatalog(ctx, "sample-store", &admin.ListDatastoreCatalogParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type", Filepath: "sample-filepath"})
+		resp, err := svc.ListDatastoreCatalog(ctx, "sample-store", &admin.ListDatastoreCatalogParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type", Filepath: "sample-filepath"})
 		if err != nil {
 			t.Fatalf("ListDatastoreCatalog: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListDatastoreCatalog: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -233,7 +239,7 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "filepath", "sample-filepath")
 
 		var nilCtx context.Context
-		if err := svc.ListDatastoreCatalog(nilCtx, "sample-store", &admin.ListDatastoreCatalogParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type", Filepath: "sample-filepath"}); err == nil {
+		if _, err := svc.ListDatastoreCatalog(nilCtx, "sample-store", &admin.ListDatastoreCatalogParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type", Filepath: "sample-filepath"}); err == nil {
 			t.Errorf("ListDatastoreCatalog: expected error for nil context, got nil")
 		}
 	})
@@ -359,9 +365,12 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("ListDatastoreGroupNotes", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListDatastoreGroupNotes(ctx, "sample-store", &admin.ListDatastoreGroupNotesParams{BackupId: "sample-backup-id", BackupType: "sample-backup-type"})
+		resp, err := svc.ListDatastoreGroupNotes(ctx, "sample-store", &admin.ListDatastoreGroupNotesParams{BackupId: "sample-backup-id", BackupType: "sample-backup-type"})
 		if err != nil {
 			t.Fatalf("ListDatastoreGroupNotes: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListDatastoreGroupNotes: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -370,7 +379,7 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "backup-type", "sample-backup-type")
 
 		var nilCtx context.Context
-		if err := svc.ListDatastoreGroupNotes(nilCtx, "sample-store", &admin.ListDatastoreGroupNotesParams{BackupId: "sample-backup-id", BackupType: "sample-backup-type"}); err == nil {
+		if _, err := svc.ListDatastoreGroupNotes(nilCtx, "sample-store", &admin.ListDatastoreGroupNotesParams{BackupId: "sample-backup-id", BackupType: "sample-backup-type"}); err == nil {
 			t.Errorf("ListDatastoreGroupNotes: expected error for nil context, got nil")
 		}
 	})
@@ -497,9 +506,12 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("DeleteDatastoreNamespace", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.DeleteDatastoreNamespace(ctx, "sample-store", &admin.DeleteDatastoreNamespaceParams{Ns: "sample-ns"})
+		resp, err := svc.DeleteDatastoreNamespace(ctx, "sample-store", &admin.DeleteDatastoreNamespaceParams{Ns: "sample-ns"})
 		if err != nil {
 			t.Fatalf("DeleteDatastoreNamespace: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("DeleteDatastoreNamespace: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -507,7 +519,7 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "ns", "sample-ns")
 
 		var nilCtx context.Context
-		if err := svc.DeleteDatastoreNamespace(nilCtx, "sample-store", &admin.DeleteDatastoreNamespaceParams{Ns: "sample-ns"}); err == nil {
+		if _, err := svc.DeleteDatastoreNamespace(nilCtx, "sample-store", &admin.DeleteDatastoreNamespaceParams{Ns: "sample-ns"}); err == nil {
 			t.Errorf("DeleteDatastoreNamespace: expected error for nil context, got nil")
 		}
 	})
@@ -553,9 +565,12 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("ListDatastoreNotes", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListDatastoreNotes(ctx, "sample-store", &admin.ListDatastoreNotesParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"})
+		resp, err := svc.ListDatastoreNotes(ctx, "sample-store", &admin.ListDatastoreNotesParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"})
 		if err != nil {
 			t.Fatalf("ListDatastoreNotes: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListDatastoreNotes: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -565,7 +580,7 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "backup-type", "sample-backup-type")
 
 		var nilCtx context.Context
-		if err := svc.ListDatastoreNotes(nilCtx, "sample-store", &admin.ListDatastoreNotesParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"}); err == nil {
+		if _, err := svc.ListDatastoreNotes(nilCtx, "sample-store", &admin.ListDatastoreNotesParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"}); err == nil {
 			t.Errorf("ListDatastoreNotes: expected error for nil context, got nil")
 		}
 	})
@@ -592,9 +607,12 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("ListDatastoreProtected", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListDatastoreProtected(ctx, "sample-store", &admin.ListDatastoreProtectedParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"})
+		resp, err := svc.ListDatastoreProtected(ctx, "sample-store", &admin.ListDatastoreProtectedParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"})
 		if err != nil {
 			t.Fatalf("ListDatastoreProtected: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListDatastoreProtected: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -604,7 +622,7 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "backup-type", "sample-backup-type")
 
 		var nilCtx context.Context
-		if err := svc.ListDatastoreProtected(nilCtx, "sample-store", &admin.ListDatastoreProtectedParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"}); err == nil {
+		if _, err := svc.ListDatastoreProtected(nilCtx, "sample-store", &admin.ListDatastoreProtectedParams{BackupId: "sample-backup-id", BackupTime: 42, BackupType: "sample-backup-type"}); err == nil {
 			t.Errorf("ListDatastoreProtected: expected error for nil context, got nil")
 		}
 	})
@@ -689,11 +707,14 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		}
 	})
 	t.Run("ListDatastoreRrd", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		err := svc.ListDatastoreRrd(ctx, "sample-store", &admin.ListDatastoreRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"})
+		resp, err := svc.ListDatastoreRrd(ctx, "sample-store", &admin.ListDatastoreRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"})
 		if err != nil {
 			t.Fatalf("ListDatastoreRrd: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListDatastoreRrd: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -702,7 +723,7 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "timeframe", "sample-timeframe")
 
 		var nilCtx context.Context
-		if err := svc.ListDatastoreRrd(nilCtx, "sample-store", &admin.ListDatastoreRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"}); err == nil {
+		if _, err := svc.ListDatastoreRrd(nilCtx, "sample-store", &admin.ListDatastoreRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"}); err == nil {
 			t.Errorf("ListDatastoreRrd: expected error for nil context, got nil")
 		}
 	})
@@ -934,16 +955,19 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("CreatePruneRun", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreatePruneRun(ctx, "sample-id")
+		resp, err := svc.CreatePruneRun(ctx, "sample-id")
 		if err != nil {
 			t.Fatalf("CreatePruneRun: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreatePruneRun: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/admin/prune/sample-id/run")
 
 		var nilCtx context.Context
-		if err := svc.CreatePruneRun(nilCtx, "sample-id"); err == nil {
+		if _, err := svc.CreatePruneRun(nilCtx, "sample-id"); err == nil {
 			t.Errorf("CreatePruneRun: expected error for nil context, got nil")
 		}
 	})
@@ -1035,16 +1059,19 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("CreateSyncRun", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateSyncRun(ctx, "sample-id")
+		resp, err := svc.CreateSyncRun(ctx, "sample-id")
 		if err != nil {
 			t.Fatalf("CreateSyncRun: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateSyncRun: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/admin/sync/sample-id/run")
 
 		var nilCtx context.Context
-		if err := svc.CreateSyncRun(nilCtx, "sample-id"); err == nil {
+		if _, err := svc.CreateSyncRun(nilCtx, "sample-id"); err == nil {
 			t.Errorf("CreateSyncRun: expected error for nil context, got nil")
 		}
 	})
@@ -1105,16 +1132,19 @@ func TestGenerated_Admin_Methods(t *testing.T) {
 	t.Run("CreateVerifyRun", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateVerifyRun(ctx, "sample-id")
+		resp, err := svc.CreateVerifyRun(ctx, "sample-id")
 		if err != nil {
 			t.Fatalf("CreateVerifyRun: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateVerifyRun: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/admin/verify/sample-id/run")
 
 		var nilCtx context.Context
-		if err := svc.CreateVerifyRun(nilCtx, "sample-id"); err == nil {
+		if _, err := svc.CreateVerifyRun(nilCtx, "sample-id"); err == nil {
 			t.Errorf("CreateVerifyRun: expected error for nil context, got nil")
 		}
 	})

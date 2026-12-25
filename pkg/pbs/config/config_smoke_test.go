@@ -608,9 +608,12 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("CreateAcmeAccount", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateAcmeAccount(ctx, &config.CreateAcmeAccountParams{Contact: "sample-contact"})
+		resp, err := svc.CreateAcmeAccount(ctx, &config.CreateAcmeAccountParams{Contact: "sample-contact"})
 		if err != nil {
 			t.Fatalf("CreateAcmeAccount: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateAcmeAccount: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -618,23 +621,26 @@ func TestGenerated_Config_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "contact", "sample-contact")
 
 		var nilCtx context.Context
-		if err := svc.CreateAcmeAccount(nilCtx, &config.CreateAcmeAccountParams{Contact: "sample-contact"}); err == nil {
+		if _, err := svc.CreateAcmeAccount(nilCtx, &config.CreateAcmeAccountParams{Contact: "sample-contact"}); err == nil {
 			t.Errorf("CreateAcmeAccount: expected error for nil context, got nil")
 		}
 	})
 	t.Run("DeleteAcmeAccount", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.DeleteAcmeAccount(ctx, "sample-name", &config.DeleteAcmeAccountParams{})
+		resp, err := svc.DeleteAcmeAccount(ctx, "sample-name", &config.DeleteAcmeAccountParams{})
 		if err != nil {
 			t.Fatalf("DeleteAcmeAccount: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("DeleteAcmeAccount: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "DELETE", "/api2/json/config/acme/account/sample-name")
 
 		var nilCtx context.Context
-		if err := svc.DeleteAcmeAccount(nilCtx, "sample-name", &config.DeleteAcmeAccountParams{}); err == nil {
+		if _, err := svc.DeleteAcmeAccount(nilCtx, "sample-name", &config.DeleteAcmeAccountParams{}); err == nil {
 			t.Errorf("DeleteAcmeAccount: expected error for nil context, got nil")
 		}
 	})
@@ -660,16 +666,19 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAcmeAccount", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.UpdateAcmeAccount(ctx, "sample-name", &config.UpdateAcmeAccountParams{})
+		resp, err := svc.UpdateAcmeAccount(ctx, "sample-name", &config.UpdateAcmeAccountParams{})
 		if err != nil {
 			t.Fatalf("UpdateAcmeAccount: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("UpdateAcmeAccount: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/acme/account/sample-name")
 
 		var nilCtx context.Context
-		if err := svc.UpdateAcmeAccount(nilCtx, "sample-name", &config.UpdateAcmeAccountParams{}); err == nil {
+		if _, err := svc.UpdateAcmeAccount(nilCtx, "sample-name", &config.UpdateAcmeAccountParams{}); err == nil {
 			t.Errorf("UpdateAcmeAccount: expected error for nil context, got nil")
 		}
 	})
@@ -930,9 +939,12 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("CreateDatastore", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateDatastore(ctx, &config.CreateDatastoreParams{Name: "sample-name", Path: "sample-path"})
+		resp, err := svc.CreateDatastore(ctx, &config.CreateDatastoreParams{Name: "sample-name", Path: "sample-path"})
 		if err != nil {
 			t.Fatalf("CreateDatastore: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateDatastore: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -941,7 +953,7 @@ func TestGenerated_Config_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "path", "sample-path")
 
 		var nilCtx context.Context
-		if err := svc.CreateDatastore(nilCtx, &config.CreateDatastoreParams{Name: "sample-name", Path: "sample-path"}); err == nil {
+		if _, err := svc.CreateDatastore(nilCtx, &config.CreateDatastoreParams{Name: "sample-name", Path: "sample-path"}); err == nil {
 			t.Errorf("CreateDatastore: expected error for nil context, got nil")
 		}
 	})
@@ -1109,9 +1121,12 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("CreateEncryptionKeys", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateEncryptionKeys(ctx, &config.CreateEncryptionKeysParams{Id: "sample-id"})
+		resp, err := svc.CreateEncryptionKeys(ctx, &config.CreateEncryptionKeysParams{Id: "sample-id"})
 		if err != nil {
 			t.Fatalf("CreateEncryptionKeys: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateEncryptionKeys: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -1119,7 +1134,7 @@ func TestGenerated_Config_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "id", "sample-id")
 
 		var nilCtx context.Context
-		if err := svc.CreateEncryptionKeys(nilCtx, &config.CreateEncryptionKeysParams{Id: "sample-id"}); err == nil {
+		if _, err := svc.CreateEncryptionKeys(nilCtx, &config.CreateEncryptionKeysParams{Id: "sample-id"}); err == nil {
 			t.Errorf("CreateEncryptionKeys: expected error for nil context, got nil")
 		}
 	})
@@ -2339,18 +2354,21 @@ func TestGenerated_Config_Methods(t *testing.T) {
 		}
 	})
 	t.Run("ListS3ListBuckets", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		err := svc.ListS3ListBuckets(ctx, "sample-id")
+		resp, err := svc.ListS3ListBuckets(ctx, "sample-id")
 		if err != nil {
 			t.Fatalf("ListS3ListBuckets: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListS3ListBuckets: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/config/s3/sample-id/list-buckets")
 
 		var nilCtx context.Context
-		if err := svc.ListS3ListBuckets(nilCtx, "sample-id"); err == nil {
+		if _, err := svc.ListS3ListBuckets(nilCtx, "sample-id"); err == nil {
 			t.Errorf("ListS3ListBuckets: expected error for nil context, got nil")
 		}
 	})

@@ -31,7 +31,7 @@ type Service interface {
 	ListDatastoreUsage(ctx context.Context) (*ListDatastoreUsageResponse, error)
 	// ListMetrics GET /status/metrics
 	// Return backup server metrics.
-	ListMetrics(ctx context.Context, params *ListMetricsParams) error
+	ListMetrics(ctx context.Context, params *ListMetricsParams) (*ListMetricsResponse, error)
 }
 
 // New constructs a Service backed by the given pkg/client.Client.
@@ -108,32 +108,49 @@ type ListMetricsParams struct {
 	StartTime *int64 `json:"start-time,omitempty"`
 }
 
+// ListMetricsResponse mirrors the shape returned by GET /status/metrics.
+type ListMetricsResponse struct {
+	// Data One object per data point, with "id", "metric", "timestamp", "type", and "value".
+	Data []json.RawMessage `json:"data"`
+}
+
 // ListMetrics implements Service.ListMetrics. GET /status/metrics.
-func (s *service) ListMetrics(ctx context.Context, params *ListMetricsParams) error {
+func (s *service) ListMetrics(ctx context.Context, params *ListMetricsParams) (*ListMetricsResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("status.ListMetrics: ctx must not be nil")
+		return nil, fmt.Errorf("status.ListMetrics: ctx must not be nil")
 	}
 	path := "/status/metrics"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("status.ListMetrics: marshal params: %w", err)
+			return nil, fmt.Errorf("status.ListMetrics: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("status.ListMetrics: decode params: %w", err)
+			return nil, fmt.Errorf("status.ListMetrics: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("status.ListMetrics: %w", err)
+		return nil, fmt.Errorf("status.ListMetrics: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("status.ListMetrics: nil response from client")
+		return nil, fmt.Errorf("status.ListMetrics: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		return nil, fmt.Errorf("status.ListMetrics: empty data in response (code=%d)", resp.Code)
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("status.ListMetrics: re-marshal data: %w", err)
+	}
+	out := &ListMetricsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("status.ListMetrics: unmarshal data: %w", err)
+	}
+	return out, nil
 }

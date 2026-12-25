@@ -151,18 +151,21 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ListNodes", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		err := svc.ListNodes(ctx)
+		resp, err := svc.ListNodes(ctx)
 		if err != nil {
 			t.Fatalf("ListNodes: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListNodes: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/nodes")
 
 		var nilCtx context.Context
-		if err := svc.ListNodes(nilCtx); err == nil {
+		if _, err := svc.ListNodes(nilCtx); err == nil {
 			t.Errorf("ListNodes: expected error for nil context, got nil")
 		}
 	})
@@ -500,32 +503,38 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 	t.Run("CreateCertificatesAcmeCertificate", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateCertificatesAcmeCertificate(ctx, "sample-node", &nodes.CreateCertificatesAcmeCertificateParams{})
+		resp, err := svc.CreateCertificatesAcmeCertificate(ctx, "sample-node", &nodes.CreateCertificatesAcmeCertificateParams{})
 		if err != nil {
 			t.Fatalf("CreateCertificatesAcmeCertificate: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateCertificatesAcmeCertificate: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/nodes/sample-node/certificates/acme/certificate")
 
 		var nilCtx context.Context
-		if err := svc.CreateCertificatesAcmeCertificate(nilCtx, "sample-node", &nodes.CreateCertificatesAcmeCertificateParams{}); err == nil {
+		if _, err := svc.CreateCertificatesAcmeCertificate(nilCtx, "sample-node", &nodes.CreateCertificatesAcmeCertificateParams{}); err == nil {
 			t.Errorf("CreateCertificatesAcmeCertificate: expected error for nil context, got nil")
 		}
 	})
 	t.Run("UpdateCertificatesAcmeCertificate", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.UpdateCertificatesAcmeCertificate(ctx, "sample-node", &nodes.UpdateCertificatesAcmeCertificateParams{})
+		resp, err := svc.UpdateCertificatesAcmeCertificate(ctx, "sample-node", &nodes.UpdateCertificatesAcmeCertificateParams{})
 		if err != nil {
 			t.Fatalf("UpdateCertificatesAcmeCertificate: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("UpdateCertificatesAcmeCertificate: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/nodes/sample-node/certificates/acme/certificate")
 
 		var nilCtx context.Context
-		if err := svc.UpdateCertificatesAcmeCertificate(nilCtx, "sample-node", &nodes.UpdateCertificatesAcmeCertificateParams{}); err == nil {
+		if _, err := svc.UpdateCertificatesAcmeCertificate(nilCtx, "sample-node", &nodes.UpdateCertificatesAcmeCertificateParams{}); err == nil {
 			t.Errorf("UpdateCertificatesAcmeCertificate: expected error for nil context, got nil")
 		}
 	})
@@ -958,16 +967,19 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 	t.Run("UpdateNetwork", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.UpdateNetwork(ctx, "sample-node")
+		resp, err := svc.UpdateNetwork(ctx, "sample-node")
 		if err != nil {
 			t.Fatalf("UpdateNetwork: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("UpdateNetwork: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/nodes/sample-node/network")
 
 		var nilCtx context.Context
-		if err := svc.UpdateNetwork(nilCtx, "sample-node"); err == nil {
+		if _, err := svc.UpdateNetwork(nilCtx, "sample-node"); err == nil {
 			t.Errorf("UpdateNetwork: expected error for nil context, got nil")
 		}
 	})
@@ -1042,11 +1054,14 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 		}
 	})
 	t.Run("ListRrd", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		err := svc.ListRrd(ctx, "sample-node", &nodes.ListRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"})
+		resp, err := svc.ListRrd(ctx, "sample-node", &nodes.ListRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"})
 		if err != nil {
 			t.Fatalf("ListRrd: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListRrd: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -1055,7 +1070,7 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 		assertParamValue(t, got.query, "timeframe", "sample-timeframe")
 
 		var nilCtx context.Context
-		if err := svc.ListRrd(nilCtx, "sample-node", &nodes.ListRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"}); err == nil {
+		if _, err := svc.ListRrd(nilCtx, "sample-node", &nodes.ListRrdParams{Cf: "sample-cf", Timeframe: "sample-timeframe"}); err == nil {
 			t.Errorf("ListRrd: expected error for nil context, got nil")
 		}
 	})
@@ -1097,80 +1112,95 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 	t.Run("CreateServicesReload", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateServicesReload(ctx, "sample-node", "sample-service")
+		resp, err := svc.CreateServicesReload(ctx, "sample-node", "sample-service")
 		if err != nil {
 			t.Fatalf("CreateServicesReload: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateServicesReload: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/nodes/sample-node/services/sample-service/reload")
 
 		var nilCtx context.Context
-		if err := svc.CreateServicesReload(nilCtx, "sample-node", "sample-service"); err == nil {
+		if _, err := svc.CreateServicesReload(nilCtx, "sample-node", "sample-service"); err == nil {
 			t.Errorf("CreateServicesReload: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateServicesRestart", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateServicesRestart(ctx, "sample-node", "sample-service")
+		resp, err := svc.CreateServicesRestart(ctx, "sample-node", "sample-service")
 		if err != nil {
 			t.Fatalf("CreateServicesRestart: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateServicesRestart: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/nodes/sample-node/services/sample-service/restart")
 
 		var nilCtx context.Context
-		if err := svc.CreateServicesRestart(nilCtx, "sample-node", "sample-service"); err == nil {
+		if _, err := svc.CreateServicesRestart(nilCtx, "sample-node", "sample-service"); err == nil {
 			t.Errorf("CreateServicesRestart: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateServicesStart", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateServicesStart(ctx, "sample-node", "sample-service")
+		resp, err := svc.CreateServicesStart(ctx, "sample-node", "sample-service")
 		if err != nil {
 			t.Fatalf("CreateServicesStart: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateServicesStart: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/nodes/sample-node/services/sample-service/start")
 
 		var nilCtx context.Context
-		if err := svc.CreateServicesStart(nilCtx, "sample-node", "sample-service"); err == nil {
+		if _, err := svc.CreateServicesStart(nilCtx, "sample-node", "sample-service"); err == nil {
 			t.Errorf("CreateServicesStart: expected error for nil context, got nil")
 		}
 	})
 	t.Run("ListServicesState", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.ListServicesState(ctx, "sample-node", "sample-service")
+		resp, err := svc.ListServicesState(ctx, "sample-node", "sample-service")
 		if err != nil {
 			t.Fatalf("ListServicesState: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListServicesState: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/nodes/sample-node/services/sample-service/state")
 
 		var nilCtx context.Context
-		if err := svc.ListServicesState(nilCtx, "sample-node", "sample-service"); err == nil {
+		if _, err := svc.ListServicesState(nilCtx, "sample-node", "sample-service"); err == nil {
 			t.Errorf("ListServicesState: expected error for nil context, got nil")
 		}
 	})
 	t.Run("CreateServicesStop", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateServicesStop(ctx, "sample-node", "sample-service")
+		resp, err := svc.CreateServicesStop(ctx, "sample-node", "sample-service")
 		if err != nil {
 			t.Fatalf("CreateServicesStop: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateServicesStop: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "POST", "/api2/json/nodes/sample-node/services/sample-service/stop")
 
 		var nilCtx context.Context
-		if err := svc.CreateServicesStop(nilCtx, "sample-node", "sample-service"); err == nil {
+		if _, err := svc.CreateServicesStop(nilCtx, "sample-node", "sample-service"); err == nil {
 			t.Errorf("CreateServicesStop: expected error for nil context, got nil")
 		}
 	})
@@ -1349,18 +1379,21 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 		}
 	})
 	t.Run("ListTasksLog", func(t *testing.T) {
-		harness.set(http.StatusOK, `{"data":{},"success":1}`)
+		harness.set(http.StatusOK, `{"data":[],"success":1}`)
 
-		err := svc.ListTasksLog(ctx, "sample-node", "sample-upid", &nodes.ListTasksLogParams{})
+		resp, err := svc.ListTasksLog(ctx, "sample-node", "sample-upid", &nodes.ListTasksLogParams{})
 		if err != nil {
 			t.Fatalf("ListTasksLog: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("ListTasksLog: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "GET", "/api2/json/nodes/sample-node/tasks/sample-upid/log")
 
 		var nilCtx context.Context
-		if err := svc.ListTasksLog(nilCtx, "sample-node", "sample-upid", &nodes.ListTasksLogParams{}); err == nil {
+		if _, err := svc.ListTasksLog(nilCtx, "sample-node", "sample-upid", &nodes.ListTasksLogParams{}); err == nil {
 			t.Errorf("ListTasksLog: expected error for nil context, got nil")
 		}
 	})
@@ -1459,7 +1492,7 @@ func TestGenerated_Nodes_Methods(t *testing.T) {
 	t.Run("ErrorPath_GET", func(t *testing.T) {
 		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
 
-		err := svc.ListNodes(ctx)
+		_, err := svc.ListNodes(ctx)
 		if err == nil {
 			t.Fatalf("ListNodes: expected error on 500 response, got nil")
 		}

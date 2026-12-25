@@ -103,16 +103,16 @@ type Service interface {
 	ListAcmeAccount(ctx context.Context) (*ListAcmeAccountResponse, error)
 	// CreateAcmeAccount POST /config/acme/account
 	// Register an ACME account.
-	CreateAcmeAccount(ctx context.Context, params *CreateAcmeAccountParams) error
+	CreateAcmeAccount(ctx context.Context, params *CreateAcmeAccountParams) (*CreateAcmeAccountResponse, error)
 	// DeleteAcmeAccount DELETE /config/acme/account/{name}
 	// Deactivate an ACME account.
-	DeleteAcmeAccount(ctx context.Context, name string, params *DeleteAcmeAccountParams) error
+	DeleteAcmeAccount(ctx context.Context, name string, params *DeleteAcmeAccountParams) (*DeleteAcmeAccountResponse, error)
 	// GetAcmeAccount GET /config/acme/account/{name}
 	// Return existing ACME account information.
 	GetAcmeAccount(ctx context.Context, name string) (*GetAcmeAccountResponse, error)
 	// UpdateAcmeAccount PUT /config/acme/account/{name}
 	// Update an ACME account.
-	UpdateAcmeAccount(ctx context.Context, name string, params *UpdateAcmeAccountParams) error
+	UpdateAcmeAccount(ctx context.Context, name string, params *UpdateAcmeAccountParams) (*UpdateAcmeAccountResponse, error)
 	// ListAcmeChallengeSchema GET /config/acme/challenge-schema
 	// Get named known ACME directory endpoints.
 	ListAcmeChallengeSchema(ctx context.Context) (*ListAcmeChallengeSchemaResponse, error)
@@ -157,7 +157,7 @@ type Service interface {
 	ListDatastore(ctx context.Context) (*ListDatastoreResponse, error)
 	// CreateDatastore POST /config/datastore
 	// Create new datastore config.
-	CreateDatastore(ctx context.Context, params *CreateDatastoreParams) error
+	CreateDatastore(ctx context.Context, params *CreateDatastoreParams) (*CreateDatastoreResponse, error)
 	// DeleteDatastore DELETE /config/datastore/{name}
 	// Remove a datastore configuration and optionally delete all its contents.
 	DeleteDatastore(ctx context.Context, name string, params *DeleteDatastoreParams) (*DeleteDatastoreResponse, error)
@@ -187,7 +187,7 @@ type Service interface {
 	ListEncryptionKeys(ctx context.Context, params *ListEncryptionKeysParams) (*ListEncryptionKeysResponse, error)
 	// CreateEncryptionKeys POST /config/encryption-keys
 	// Create new encryption key instance or use the provided one.
-	CreateEncryptionKeys(ctx context.Context, params *CreateEncryptionKeysParams) error
+	CreateEncryptionKeys(ctx context.Context, params *CreateEncryptionKeysParams) (*CreateEncryptionKeysResponse, error)
 	// DeleteEncryptionKeys DELETE /config/encryption-keys/{id}
 	// Remove encryption key.
 	DeleteEncryptionKeys(ctx context.Context, id string, params *DeleteEncryptionKeysParams) error
@@ -397,7 +397,7 @@ type Service interface {
 	UpdateS3(ctx context.Context, id string, params *UpdateS3Params) error
 	// ListS3ListBuckets GET /config/s3/{id}/list-buckets
 	// List buckets accessible by given s3 client configuration
-	ListS3ListBuckets(ctx context.Context, id string) error
+	ListS3ListBuckets(ctx context.Context, id string) (*ListS3ListBucketsResponse, error)
 	// ListSync GET /config/sync
 	// List all sync jobs
 	ListSync(ctx context.Context, params *ListSyncParams) (*ListSyncResponse, error)
@@ -1654,34 +1654,50 @@ type CreateAcmeAccountParams struct {
 	TosUrl *string `json:"tos_url,omitempty"`
 }
 
+// CreateAcmeAccountResponse is the raw JSON returned by POST /config/acme/account.
+// Unique Process/Task Identifier
+type CreateAcmeAccountResponse = json.RawMessage
+
 // CreateAcmeAccount implements Service.CreateAcmeAccount. POST /config/acme/account.
-func (s *service) CreateAcmeAccount(ctx context.Context, params *CreateAcmeAccountParams) error {
+func (s *service) CreateAcmeAccount(ctx context.Context, params *CreateAcmeAccountParams) (*CreateAcmeAccountResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("config.CreateAcmeAccount: ctx must not be nil")
+		return nil, fmt.Errorf("config.CreateAcmeAccount: ctx must not be nil")
 	}
 	path := "/config/acme/account"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("config.CreateAcmeAccount: marshal params: %w", err)
+			return nil, fmt.Errorf("config.CreateAcmeAccount: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("config.CreateAcmeAccount: decode params: %w", err)
+			return nil, fmt.Errorf("config.CreateAcmeAccount: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("config.CreateAcmeAccount: %w", err)
+		return nil, fmt.Errorf("config.CreateAcmeAccount: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("config.CreateAcmeAccount: nil response from client")
+		return nil, fmt.Errorf("config.CreateAcmeAccount: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateAcmeAccountResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.CreateAcmeAccount: re-marshal data: %w", err)
+	}
+	out := &CreateAcmeAccountResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.CreateAcmeAccount: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // DeleteAcmeAccountParams is the request payload for DeleteAcmeAccount.
@@ -1690,34 +1706,50 @@ type DeleteAcmeAccountParams struct {
 	Force *bool `json:"force,omitempty"`
 }
 
+// DeleteAcmeAccountResponse is the raw JSON returned by DELETE /config/acme/account/{name}.
+// Unique Process/Task Identifier
+type DeleteAcmeAccountResponse = json.RawMessage
+
 // DeleteAcmeAccount implements Service.DeleteAcmeAccount. DELETE /config/acme/account/{name}.
-func (s *service) DeleteAcmeAccount(ctx context.Context, name string, params *DeleteAcmeAccountParams) error {
+func (s *service) DeleteAcmeAccount(ctx context.Context, name string, params *DeleteAcmeAccountParams) (*DeleteAcmeAccountResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("config.DeleteAcmeAccount: ctx must not be nil")
+		return nil, fmt.Errorf("config.DeleteAcmeAccount: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/config/acme/account/%s", url.PathEscape(name))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("config.DeleteAcmeAccount: marshal params: %w", err)
+			return nil, fmt.Errorf("config.DeleteAcmeAccount: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("config.DeleteAcmeAccount: decode params: %w", err)
+			return nil, fmt.Errorf("config.DeleteAcmeAccount: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.DeleteRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("config.DeleteAcmeAccount: %w", err)
+		return nil, fmt.Errorf("config.DeleteAcmeAccount: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("config.DeleteAcmeAccount: nil response from client")
+		return nil, fmt.Errorf("config.DeleteAcmeAccount: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := DeleteAcmeAccountResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.DeleteAcmeAccount: re-marshal data: %w", err)
+	}
+	out := &DeleteAcmeAccountResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.DeleteAcmeAccount: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // GetAcmeAccountResponse mirrors the shape returned by GET /config/acme/account/{name}.
@@ -1768,34 +1800,50 @@ type UpdateAcmeAccountParams struct {
 	Contact *string `json:"contact,omitempty"`
 }
 
+// UpdateAcmeAccountResponse is the raw JSON returned by PUT /config/acme/account/{name}.
+// Unique Process/Task Identifier
+type UpdateAcmeAccountResponse = json.RawMessage
+
 // UpdateAcmeAccount implements Service.UpdateAcmeAccount. PUT /config/acme/account/{name}.
-func (s *service) UpdateAcmeAccount(ctx context.Context, name string, params *UpdateAcmeAccountParams) error {
+func (s *service) UpdateAcmeAccount(ctx context.Context, name string, params *UpdateAcmeAccountParams) (*UpdateAcmeAccountResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("config.UpdateAcmeAccount: ctx must not be nil")
+		return nil, fmt.Errorf("config.UpdateAcmeAccount: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/config/acme/account/%s", url.PathEscape(name))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("config.UpdateAcmeAccount: marshal params: %w", err)
+			return nil, fmt.Errorf("config.UpdateAcmeAccount: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("config.UpdateAcmeAccount: decode params: %w", err)
+			return nil, fmt.Errorf("config.UpdateAcmeAccount: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("config.UpdateAcmeAccount: %w", err)
+		return nil, fmt.Errorf("config.UpdateAcmeAccount: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("config.UpdateAcmeAccount: nil response from client")
+		return nil, fmt.Errorf("config.UpdateAcmeAccount: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := UpdateAcmeAccountResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.UpdateAcmeAccount: re-marshal data: %w", err)
+	}
+	out := &UpdateAcmeAccountResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.UpdateAcmeAccount: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListAcmeChallengeSchemaResponse mirrors the shape returned by GET /config/acme/challenge-schema.
@@ -2376,34 +2424,50 @@ type CreateDatastoreParams struct {
 	VerifyNew *bool `json:"verify-new,omitempty"`
 }
 
+// CreateDatastoreResponse is the raw JSON returned by POST /config/datastore.
+// Unique Process/Task Identifier
+type CreateDatastoreResponse = json.RawMessage
+
 // CreateDatastore implements Service.CreateDatastore. POST /config/datastore.
-func (s *service) CreateDatastore(ctx context.Context, params *CreateDatastoreParams) error {
+func (s *service) CreateDatastore(ctx context.Context, params *CreateDatastoreParams) (*CreateDatastoreResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("config.CreateDatastore: ctx must not be nil")
+		return nil, fmt.Errorf("config.CreateDatastore: ctx must not be nil")
 	}
 	path := "/config/datastore"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("config.CreateDatastore: marshal params: %w", err)
+			return nil, fmt.Errorf("config.CreateDatastore: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("config.CreateDatastore: decode params: %w", err)
+			return nil, fmt.Errorf("config.CreateDatastore: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("config.CreateDatastore: %w", err)
+		return nil, fmt.Errorf("config.CreateDatastore: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("config.CreateDatastore: nil response from client")
+		return nil, fmt.Errorf("config.CreateDatastore: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateDatastoreResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.CreateDatastore: re-marshal data: %w", err)
+	}
+	out := &CreateDatastoreResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.CreateDatastore: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // DeleteDatastoreParams is the request payload for DeleteDatastore.
@@ -2858,34 +2922,62 @@ type CreateEncryptionKeysParams struct {
 	Key *string `json:"key,omitempty"`
 }
 
+// CreateEncryptionKeysResponse mirrors the shape returned by POST /config/encryption-keys.
+// The stored key. Data holds the secret key material, so keep it out of logs.
+type CreateEncryptionKeysResponse struct {
+	// Created Creation time in RFC 3339 format.
+	Created string `json:"created"`
+	// Data The key itself, encoded as Base64.
+	Data string `json:"data"`
+	// Fingerprint The key fingerprint.
+	Fingerprint *string `json:"fingerprint,omitempty"`
+	// Hint Password hint.
+	Hint *string `json:"hint,omitempty"`
+	// Kdf Key derivation settings, or null for a key without a password.
+	Kdf json.RawMessage `json:"kdf,omitempty"`
+	// Modified Modification time in RFC 3339 format.
+	Modified string `json:"modified"`
+}
+
 // CreateEncryptionKeys implements Service.CreateEncryptionKeys. POST /config/encryption-keys.
-func (s *service) CreateEncryptionKeys(ctx context.Context, params *CreateEncryptionKeysParams) error {
+func (s *service) CreateEncryptionKeys(ctx context.Context, params *CreateEncryptionKeysParams) (*CreateEncryptionKeysResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("config.CreateEncryptionKeys: ctx must not be nil")
+		return nil, fmt.Errorf("config.CreateEncryptionKeys: ctx must not be nil")
 	}
 	path := "/config/encryption-keys"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("config.CreateEncryptionKeys: marshal params: %w", err)
+			return nil, fmt.Errorf("config.CreateEncryptionKeys: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("config.CreateEncryptionKeys: decode params: %w", err)
+			return nil, fmt.Errorf("config.CreateEncryptionKeys: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("config.CreateEncryptionKeys: %w", err)
+		return nil, fmt.Errorf("config.CreateEncryptionKeys: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("config.CreateEncryptionKeys: nil response from client")
+		return nil, fmt.Errorf("config.CreateEncryptionKeys: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		return nil, fmt.Errorf("config.CreateEncryptionKeys: empty data in response (code=%d)", resp.Code)
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.CreateEncryptionKeys: re-marshal data: %w", err)
+	}
+	out := &CreateEncryptionKeysResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.CreateEncryptionKeys: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // DeleteEncryptionKeysParams is the request payload for DeleteEncryptionKeys.
@@ -5732,22 +5824,38 @@ func (s *service) UpdateS3(ctx context.Context, id string, params *UpdateS3Param
 	return nil
 }
 
+// ListS3ListBucketsResponse mirrors the shape returned by GET /config/s3/{id}/list-buckets.
+// One object per bucket, with its "name".
+type ListS3ListBucketsResponse []json.RawMessage
+
 // ListS3ListBuckets implements Service.ListS3ListBuckets. GET /config/s3/{id}/list-buckets.
-func (s *service) ListS3ListBuckets(ctx context.Context, id string) error {
+func (s *service) ListS3ListBuckets(ctx context.Context, id string) (*ListS3ListBucketsResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("config.ListS3ListBuckets: ctx must not be nil")
+		return nil, fmt.Errorf("config.ListS3ListBuckets: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/config/s3/%s/list-buckets", url.PathEscape(id))
 	var body map[string]interface{}
 	resp, err := s.c.GetRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("config.ListS3ListBuckets: %w", err)
+		return nil, fmt.Errorf("config.ListS3ListBuckets: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("config.ListS3ListBuckets: nil response from client")
+		return nil, fmt.Errorf("config.ListS3ListBuckets: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := ListS3ListBucketsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListS3ListBuckets: re-marshal data: %w", err)
+	}
+	out := &ListS3ListBucketsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("config.ListS3ListBuckets: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListSyncParams is the request payload for ListSync.
