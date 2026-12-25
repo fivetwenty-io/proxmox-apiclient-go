@@ -43,7 +43,7 @@ type Service interface {
 	GetAccessAd(ctx context.Context, realm string) (*GetAccessAdResponse, error)
 	// UpdateAccessAd PUT /config/access/ad/{realm}
 	// Update an AD realm configuration
-	UpdateAccessAd(ctx context.Context, realm string, params *UpdateAccessAdParams) (*UpdateAccessAdResponse, error)
+	UpdateAccessAd(ctx context.Context, realm string, params *UpdateAccessAdParams) error
 	// ListAccessLdap GET /config/access/ldap
 	// List configured LDAP realms
 	ListAccessLdap(ctx context.Context) (*ListAccessLdapResponse, error)
@@ -58,7 +58,7 @@ type Service interface {
 	GetAccessLdap(ctx context.Context, realm string) (*GetAccessLdapResponse, error)
 	// UpdateAccessLdap PUT /config/access/ldap/{realm}
 	// Update an LDAP realm configuration
-	UpdateAccessLdap(ctx context.Context, realm string, params *UpdateAccessLdapParams) (*UpdateAccessLdapResponse, error)
+	UpdateAccessLdap(ctx context.Context, realm string, params *UpdateAccessLdapParams) error
 	// ListAccessOpenid GET /config/access/openid
 	// List configured OpenId realms
 	ListAccessOpenid(ctx context.Context) (*ListAccessOpenidResponse, error)
@@ -73,19 +73,19 @@ type Service interface {
 	GetAccessOpenid(ctx context.Context, realm string) (*GetAccessOpenidResponse, error)
 	// UpdateAccessOpenid PUT /config/access/openid/{realm}
 	// Update an OpenID realm configuration
-	UpdateAccessOpenid(ctx context.Context, realm string, params *UpdateAccessOpenidParams) (*UpdateAccessOpenidResponse, error)
+	UpdateAccessOpenid(ctx context.Context, realm string, params *UpdateAccessOpenidParams) error
 	// ListAccessPam GET /config/access/pam
 	// Read the PAM realm configuration
 	ListAccessPam(ctx context.Context) (*ListAccessPamResponse, error)
 	// UpdateAccessPam PUT /config/access/pam
 	// Update the PAM realm configuration
-	UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) (*UpdateAccessPamResponse, error)
+	UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) error
 	// ListAccessPbs GET /config/access/pbs
 	// Read the Proxmox Backup authentication server realm configuration
 	ListAccessPbs(ctx context.Context) (*ListAccessPbsResponse, error)
 	// UpdateAccessPbs PUT /config/access/pbs
 	// Update the Proxmox Backup authentication server realm configuration
-	UpdateAccessPbs(ctx context.Context, params *UpdateAccessPbsParams) (*UpdateAccessPbsResponse, error)
+	UpdateAccessPbs(ctx context.Context, params *UpdateAccessPbsParams) error
 	// ListAccessTfa GET /config/access/tfa
 	// Directory index.
 	ListAccessTfa(ctx context.Context) error
@@ -763,80 +763,34 @@ type UpdateAccessAdParams struct {
 	Verify *bool `json:"verify,omitempty"`
 }
 
-// UpdateAccessAdResponse mirrors the shape returned by PUT /config/access/ad/{realm}.
-// AD realm configuration properties.
-type UpdateAccessAdResponse struct {
-	// BaseDn LDAP Domain
-	BaseDn *string `json:"base-dn,omitempty"`
-	// BindDn LDAP Domain
-	BindDn *string `json:"bind-dn,omitempty"`
-	// Capath CA certificate to use for the server. The path can point to either a file, or a directory. If it points to a file, the PEM-formatted X.509 certificate stored at the path will be added as a trusted certificate. If the path points to a directory, the directory replaces the system's default certificate store at `/etc/ssl/certs` - Every file in the directory will be loaded as a trusted certificate.
-	Capath *string `json:"capath,omitempty"`
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// Filter Custom LDAP search filter for user sync
-	Filter *string `json:"filter,omitempty"`
-	// Mode LDAP connection type
-	Mode *string `json:"mode,omitempty"`
-	// Port AD server Port
-	Port *client.PVEInt `json:"port,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Server1 AD server address
-	Server1 string `json:"server1"`
-	// Server2 Fallback AD server address
-	Server2 *string `json:"server2,omitempty"`
-	// SyncAttributes Comma-separated list of key=value pairs for specifying which LDAP attributes map to which PBS user field. For example, to map the LDAP attribute ``mail`` to PBS's ``email``, write ``email=mail``.
-	SyncAttributes *string `json:"sync-attributes,omitempty"`
-	// SyncDefaultsOptions sync defaults options
-	SyncDefaultsOptions *string `json:"sync-defaults-options,omitempty"`
-	// UserClasses Comma-separated list of allowed objectClass values for user synchronization. For instance, if ``user-classes`` is set to ``person,user``, then user synchronization will consider all LDAP entities where ``objectClass: person`` `or` ``objectClass: user``.
-	UserClasses *string `json:"user-classes,omitempty"`
-	// Verify Verify server certificate
-	Verify *client.PVEBool `json:"verify,omitempty"`
-}
-
 // UpdateAccessAd implements Service.UpdateAccessAd. PUT /config/access/ad/{realm}.
-func (s *service) UpdateAccessAd(ctx context.Context, realm string, params *UpdateAccessAdParams) (*UpdateAccessAdResponse, error) {
+func (s *service) UpdateAccessAd(ctx context.Context, realm string, params *UpdateAccessAdParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessAd: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessAd: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/config/access/ad/%s", url.PathEscape(realm))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessAd: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessAd: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessAd: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessAd: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessAd: %w", err)
+		return fmt.Errorf("config.UpdateAccessAd: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessAd: nil response from client")
+		return fmt.Errorf("config.UpdateAccessAd: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessAd: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessAd: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessAdResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessAd: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessLdapResponse mirrors the shape returned by GET /config/access/ldap.
@@ -1083,82 +1037,34 @@ type UpdateAccessLdapParams struct {
 	Verify *bool `json:"verify,omitempty"`
 }
 
-// UpdateAccessLdapResponse mirrors the shape returned by PUT /config/access/ldap/{realm}.
-// LDAP configuration properties.
-type UpdateAccessLdapResponse struct {
-	// BaseDn LDAP Domain
-	BaseDn string `json:"base-dn"`
-	// BindDn LDAP Domain
-	BindDn *string `json:"bind-dn,omitempty"`
-	// Capath CA certificate to use for the server. The path can point to either a file, or a directory. If it points to a file, the PEM-formatted X.509 certificate stored at the path will be added as a trusted certificate. If the path points to a directory, the directory replaces the system's default certificate store at `/etc/ssl/certs` - Every file in the directory will be loaded as a trusted certificate.
-	Capath *string `json:"capath,omitempty"`
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// Filter Custom LDAP search filter for user sync
-	Filter *string `json:"filter,omitempty"`
-	// Mode LDAP connection type
-	Mode *string `json:"mode,omitempty"`
-	// Port Port
-	Port *client.PVEInt `json:"port,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Server1 LDAP server address
-	Server1 string `json:"server1"`
-	// Server2 Fallback LDAP server address
-	Server2 *string `json:"server2,omitempty"`
-	// SyncAttributes Comma-separated list of key=value pairs for specifying which LDAP attributes map to which PBS user field. For example, to map the LDAP attribute ``mail`` to PBS's ``email``, write ``email=mail``.
-	SyncAttributes *string `json:"sync-attributes,omitempty"`
-	// SyncDefaultsOptions sync defaults options
-	SyncDefaultsOptions *string `json:"sync-defaults-options,omitempty"`
-	// UserAttr Username attribute. Used to map a ``userid`` to LDAP to an LDAP ``dn``.
-	UserAttr string `json:"user-attr"`
-	// UserClasses Comma-separated list of allowed objectClass values for user synchronization. For instance, if ``user-classes`` is set to ``person,user``, then user synchronization will consider all LDAP entities where ``objectClass: person`` `or` ``objectClass: user``.
-	UserClasses *string `json:"user-classes,omitempty"`
-	// Verify Verify server certificate
-	Verify *client.PVEBool `json:"verify,omitempty"`
-}
-
 // UpdateAccessLdap implements Service.UpdateAccessLdap. PUT /config/access/ldap/{realm}.
-func (s *service) UpdateAccessLdap(ctx context.Context, realm string, params *UpdateAccessLdapParams) (*UpdateAccessLdapResponse, error) {
+func (s *service) UpdateAccessLdap(ctx context.Context, realm string, params *UpdateAccessLdapParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessLdap: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessLdap: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/config/access/ldap/%s", url.PathEscape(realm))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessLdap: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessLdap: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessLdap: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessLdap: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessLdap: %w", err)
+		return fmt.Errorf("config.UpdateAccessLdap: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessLdap: nil response from client")
+		return fmt.Errorf("config.UpdateAccessLdap: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessLdap: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessLdap: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessLdapResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessLdap: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessOpenidResponse mirrors the shape returned by GET /config/access/openid.
@@ -1375,74 +1281,34 @@ type UpdateAccessOpenidParams struct {
 	Scopes *string `json:"scopes,omitempty"`
 }
 
-// UpdateAccessOpenidResponse mirrors the shape returned by PUT /config/access/openid/{realm}.
-// OpenID configuration properties.
-type UpdateAccessOpenidResponse struct {
-	// AcrValues OpenID ACR List
-	AcrValues *string `json:"acr-values,omitempty"`
-	// Audiences OpenID audience list.
-	Audiences *string `json:"audiences,omitempty"`
-	// Autocreate Automatically create users if they do not exist.
-	Autocreate *client.PVEBool `json:"autocreate,omitempty"`
-	// ClientId OpenID Client ID
-	ClientId string `json:"client-id"`
-	// ClientKey OpenID Client Key
-	ClientKey *string `json:"client-key,omitempty"`
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// IssuerUrl OpenID Issuer Url
-	IssuerUrl string `json:"issuer-url"`
-	// Prompt OpenID Prompt
-	Prompt *string `json:"prompt,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Scopes OpenID Scope List
-	Scopes *string `json:"scopes,omitempty"`
-	// UsernameClaim Use the value of this attribute/claim as unique user name. It is up to the identity provider to guarantee the uniqueness. The OpenID specification only guarantees that Subject ('sub') is unique. Also make sure that the user is not allowed to change that attribute by himself!
-	UsernameClaim *string `json:"username-claim,omitempty"`
-}
-
 // UpdateAccessOpenid implements Service.UpdateAccessOpenid. PUT /config/access/openid/{realm}.
-func (s *service) UpdateAccessOpenid(ctx context.Context, realm string, params *UpdateAccessOpenidParams) (*UpdateAccessOpenidResponse, error) {
+func (s *service) UpdateAccessOpenid(ctx context.Context, realm string, params *UpdateAccessOpenidParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessOpenid: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessOpenid: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/config/access/openid/%s", url.PathEscape(realm))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessOpenid: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessOpenid: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessOpenid: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessOpenid: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessOpenid: %w", err)
+		return fmt.Errorf("config.UpdateAccessOpenid: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessOpenid: nil response from client")
+		return fmt.Errorf("config.UpdateAccessOpenid: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessOpenid: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessOpenid: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessOpenidResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessOpenid: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessPamResponse mirrors the shape returned by GET /config/access/pam.
@@ -1499,58 +1365,34 @@ type UpdateAccessPamParams struct {
 	Digest *string `json:"digest,omitempty"`
 }
 
-// UpdateAccessPamResponse mirrors the shape returned by PUT /config/access/pam.
-// Built-in PAM realm configuration properties.
-type UpdateAccessPamResponse struct {
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Type type of the realm
-	Type string `json:"type"`
-}
-
 // UpdateAccessPam implements Service.UpdateAccessPam. PUT /config/access/pam.
-func (s *service) UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) (*UpdateAccessPamResponse, error) {
+func (s *service) UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessPam: ctx must not be nil")
 	}
 	path := "/config/access/pam"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPam: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPam: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPam: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPam: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: %w", err)
+		return fmt.Errorf("config.UpdateAccessPam: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: nil response from client")
+		return fmt.Errorf("config.UpdateAccessPam: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessPamResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessPbsResponse mirrors the shape returned by GET /config/access/pbs.
@@ -1607,58 +1449,34 @@ type UpdateAccessPbsParams struct {
 	Digest *string `json:"digest,omitempty"`
 }
 
-// UpdateAccessPbsResponse mirrors the shape returned by PUT /config/access/pbs.
-// Built-in Proxmox Backup Server realm configuration properties.
-type UpdateAccessPbsResponse struct {
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Type type of the realm
-	Type string `json:"type"`
-}
-
 // UpdateAccessPbs implements Service.UpdateAccessPbs. PUT /config/access/pbs.
-func (s *service) UpdateAccessPbs(ctx context.Context, params *UpdateAccessPbsParams) (*UpdateAccessPbsResponse, error) {
+func (s *service) UpdateAccessPbs(ctx context.Context, params *UpdateAccessPbsParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPbs: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessPbs: ctx must not be nil")
 	}
 	path := "/config/access/pbs"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPbs: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPbs: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPbs: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPbs: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPbs: %w", err)
+		return fmt.Errorf("config.UpdateAccessPbs: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPbs: nil response from client")
+		return fmt.Errorf("config.UpdateAccessPbs: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPbs: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPbs: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessPbsResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPbs: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessTfa implements Service.ListAccessTfa. GET /config/access/tfa.

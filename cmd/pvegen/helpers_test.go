@@ -1476,3 +1476,60 @@ func TestPveOverridesAgainstVendoredSpec(t *testing.T) {
 		t.Errorf("GET /cluster/options token-policy = %+v, want an optional object", got)
 	}
 }
+
+// TestPdmReturnsAgainstVendoredSpec pins the PDM response shapes that depend
+// on the spec being right. PDM 1.2 fixed the first group upstream, so the
+// generator no longer overrides it. A refresh that brings a null or empty
+// schema back would silently drop the response, and this test catches it.
+//
+//nolint:paralleltest // mutates the package-level activeDialect global via withDialect
+func TestPdmReturnsAgainstVendoredSpec(t *testing.T) {
+	withDialect(t, dialects["pdm"])
+
+	tree, err := loadSpec("../../_data/pdm-apidoc.json")
+	if err != nil {
+		t.Fatalf("loadSpec() error = %v", err)
+	}
+
+	eps, err := collectEndpoints(tree)
+	if err != nil {
+		t.Fatalf("collectEndpoints() error = %v", err)
+	}
+
+	byKey := make(map[string]endpoint, len(eps))
+	for _, endpt := range eps {
+		byKey[endpt.Verb+" "+endpt.Path] = endpt
+	}
+
+	fromSpec := map[string]string{
+		"GET /pbs/remotes/{remote}/nodes/{node}/apt/repositories": schemaTypeObject,
+		"GET /pve/remotes/{remote}/nodes/{node}/apt/repositories": schemaTypeObject,
+		"GET /pve/remotes/{remote}/updates":                       schemaTypeObject,
+		"GET /pve/remotes/{remote}/cluster-nextid":                "",
+		"GET /pve/remotes/{remote}/nodes/{node}/config":           schemaTypeObject,
+		"GET /pve/remotes/{remote}/nodes/{node}/subscription":     schemaTypeObject,
+		"GET /pve/remotes/{remote}/tasks/{upid}/log":              schemaTypeArray,
+	}
+
+	for key, wantType := range fromSpec {
+		endpt, ok := byKey[key]
+		if !ok {
+			t.Errorf("%s is missing from the spec", key)
+
+			continue
+		}
+
+		if _, overridden := pdmReturnsOverrides[key]; overridden {
+			t.Errorf("%s is overridden, want the spec's own schema", key)
+		}
+
+		ret := endpt.Info.Returns
+		if responseGoType(endpt) == "" || (wantType != "" && ret.Type != wantType) {
+			t.Errorf("%s returns = %+v, want type %q", key, ret, wantType)
+		}
+
+		if wantType == schemaTypeObject && len(ret.Properties) == 0 {
+			t.Errorf("%s returns an object without properties", key)
+		}
+	}
+}

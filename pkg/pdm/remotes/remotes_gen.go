@@ -55,7 +55,7 @@ type Service interface {
 	ListRemotePackageVersions(ctx context.Context, id string) (*ListRemotePackageVersionsResponse, error)
 	// CreateRemoteProbeCertificate POST /remotes/remote/{id}/probe-certificate
 	// Re-probe a configured node's TLS certificate without using the pinned fingerprint.  Lets clients detect a rotated certificate (the live connection only fails with an ambiguous connect error) and decide whether to update the stored fingerprint. This never changes the stored pin; updating it goes through `update_remote` after explicit user confirmation.
-	CreateRemoteProbeCertificate(ctx context.Context, id string, params *CreateRemoteProbeCertificateParams) error
+	CreateRemoteProbeCertificate(ctx context.Context, id string, params *CreateRemoteProbeCertificateParams) (*CreateRemoteProbeCertificateResponse, error)
 	// ListRemoteRrddata GET /remotes/remote/{id}/rrddata
 	// Read metric collection RRD data.
 	ListRemoteRrddata(ctx context.Context, id string, params *ListRemoteRrddataParams) (*ListRemoteRrddataResponse, error)
@@ -493,34 +493,50 @@ type CreateRemoteProbeCertificateParams struct {
 	Node string `json:"node"`
 }
 
+// CreateRemoteProbeCertificateResponse is the raw JSON returned by POST /remotes/remote/{id}/probe-certificate.
+// The JSON string "TrustedCertificate" when the certificate is trusted, or an object whose only key, "UntrustedCertificate", holds the certificate information, including its fingerprint.
+type CreateRemoteProbeCertificateResponse = json.RawMessage
+
 // CreateRemoteProbeCertificate implements Service.CreateRemoteProbeCertificate. POST /remotes/remote/{id}/probe-certificate.
-func (s *service) CreateRemoteProbeCertificate(ctx context.Context, id string, params *CreateRemoteProbeCertificateParams) error {
+func (s *service) CreateRemoteProbeCertificate(ctx context.Context, id string, params *CreateRemoteProbeCertificateParams) (*CreateRemoteProbeCertificateResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("remotes.CreateRemoteProbeCertificate: ctx must not be nil")
+		return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: ctx must not be nil")
 	}
 	path := fmt.Sprintf("/remotes/remote/%s/probe-certificate", url.PathEscape(id))
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("remotes.CreateRemoteProbeCertificate: marshal params: %w", err)
+			return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("remotes.CreateRemoteProbeCertificate: decode params: %w", err)
+			return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("remotes.CreateRemoteProbeCertificate: %w", err)
+		return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("remotes.CreateRemoteProbeCertificate: nil response from client")
+		return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateRemoteProbeCertificateResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: re-marshal data: %w", err)
+	}
+	out := &CreateRemoteProbeCertificateResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("remotes.CreateRemoteProbeCertificate: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListRemoteRrddataParams is the request payload for ListRemoteRrddata.

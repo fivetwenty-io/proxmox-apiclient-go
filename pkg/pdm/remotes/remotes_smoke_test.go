@@ -330,9 +330,12 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 	t.Run("CreateRemoteProbeCertificate", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateRemoteProbeCertificate(ctx, "sample-id", &remotes.CreateRemoteProbeCertificateParams{Node: "sample-node"})
+		resp, err := svc.CreateRemoteProbeCertificate(ctx, "sample-id", &remotes.CreateRemoteProbeCertificateParams{Node: "sample-node"})
 		if err != nil {
 			t.Fatalf("CreateRemoteProbeCertificate: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateRemoteProbeCertificate: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -340,7 +343,7 @@ func TestGenerated_Remotes_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "node", "sample-node")
 
 		var nilCtx context.Context
-		if err := svc.CreateRemoteProbeCertificate(nilCtx, "sample-id", &remotes.CreateRemoteProbeCertificateParams{Node: "sample-node"}); err == nil {
+		if _, err := svc.CreateRemoteProbeCertificate(nilCtx, "sample-id", &remotes.CreateRemoteProbeCertificateParams{Node: "sample-node"}); err == nil {
 			t.Errorf("CreateRemoteProbeCertificate: expected error for nil context, got nil")
 		}
 	})

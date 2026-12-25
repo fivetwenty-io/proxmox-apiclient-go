@@ -149,9 +149,9 @@ type dialectConfig struct {
 	// suppressed because hand-written tests already own the package.
 	skipSmokeTests map[string]bool
 
-	// returnsOverrides replaces a broken or copy-pasted "returns" schema
+	// returnsOverrides replaces a wrong "returns" schema
 	// for specific "VERB /path" tuples where the upstream spec is wrong
-	// (null, missing, or copied from an unrelated endpoint). The
+	// (null or missing where data comes back, or the reverse). The
 	// override schema is hand-authored to match the documented real
 	// response shape and is substituted in at collectEndpoints, the
 	// single choke point every downstream consumer (responseGoType,
@@ -349,6 +349,23 @@ var journalLinesSchema = &schema{
 		"instead, which this type cannot decode; fetch the same path through GetRawCtx and decode the data array yourself.",
 }
 
+// noDataSchema marks the realm updates of PBS and PDM, whose handlers declare
+// the realm configuration as their response but return nothing. With the
+// declared schema, a saved update would come back as an empty-data error.
+//
+//nolint:gochecknoglobals // hand-authored override schema, read-only after init
+var noDataSchema = &schema{Type: schemaTypeNull}
+
+// tlsProbeSchema is the response of the PDM calls that probe a TLS
+// certificate. The handlers return pdm-api-types' TlsProbeOutcome, which
+// serializes as either a string or an object, so it stays raw JSON.
+//
+//nolint:gochecknoglobals // hand-authored override schema, read-only after init
+var tlsProbeSchema = &schema{
+	Description: "The JSON string \"TrustedCertificate\" when the certificate is trusted, or an object whose only key, " +
+		"\"UntrustedCertificate\", holds the certificate information, including its fingerprint.",
+}
+
 // pveReturnsOverrides supplies the correct "returns" schema for PVE
 // endpoints whose vendored _data/apidoc.json entry is incomplete. The
 // journal entry matches the spec's array-of-string shape and only adds
@@ -365,6 +382,12 @@ var pveReturnsOverrides = map[string]*schema{
 //
 //nolint:gochecknoglobals // hand-authored override table, mirrors the dialects map above
 var pbsReturnsOverrides = map[string]*schema{
+	"PUT /config/access/ad/{realm}":     noDataSchema,
+	"PUT /config/access/ldap/{realm}":   noDataSchema,
+	"PUT /config/access/openid/{realm}": noDataSchema,
+	"PUT /config/access/pam":            noDataSchema,
+	"PUT /config/access/pbs":            noDataSchema,
+
 	// PBS 4.2 turned the journal handler into an AsyncHttp streaming
 	// response (method DOWNLOAD in the apidoc) and the schema macro now
 	// emits "returns": {"type": "null"} for it. The body is unchanged:
@@ -376,15 +399,13 @@ var pbsReturnsOverrides = map[string]*schema{
 // endpoints whose vendored _data/pdm-apidoc.json entry is wrong: either
 // "returns": {"type": "null"} on an endpoint that genuinely returns data
 // (the proxy/listing endpoints below), or a schema that does not describe
-// the response body (the task-log and token entries). Every entry
+// the response body (the task-log, token, and realm entries). Every entry
 // is consulted in collectEndpoints, which is the single point everything
 // downstream reads endpt.Info.Returns from, so one override fixes response
 // type generation, struct field emission, and the isResponseEmptyOk guard
-// together. Where the proxied PVE/PBS sibling endpoint's own apidoc entry
-// declares a real object schema it is reproduced here; array-of-object and
-// bare-scalar shapes are left permissive (json.RawMessage / []json.RawMessage)
-// since goTypeFor collapses those regardless of how much nested detail is
-// supplied.
+// together. Array-of-object and bare-scalar shapes are left permissive
+// (json.RawMessage / []json.RawMessage) since goTypeFor collapses those
+// regardless of how much nested detail is supplied.
 //
 //nolint:gochecknoglobals // hand-authored override table, mirrors the dialects map above
 var pdmReturnsOverrides = map[string]*schema{
@@ -393,6 +414,23 @@ var pdmReturnsOverrides = map[string]*schema{
 		Items: &schema{Type: schemaTypeObject},
 	},
 	keyNodesJournal: journalLinesSchema,
+
+	"PUT /config/access/pam": noDataSchema,
+	"PUT /config/access/pdm": noDataSchema,
+
+	"POST /pbs/probe-tls":                         tlsProbeSchema,
+	"POST /pve/probe-tls":                         tlsProbeSchema,
+	"POST /remotes/remote/{id}/probe-certificate": tlsProbeSchema,
+
+	// The spec is right about the type. The override explains where the
+	// digest that PUT requires comes from, since the server sends it
+	// beside "data" and the typed response cannot carry it.
+	"GET /config/folders/notes": {
+		Type: schemaTypeString,
+		Description: "Folder notes in Markdown format. UpdateFoldersNotes requires the digest of the current notes, " +
+			"which is the lowercase hex SHA-256 of the decoded text.",
+	},
+
 	// PDM-native; no PVE/PBS sibling apidoc entry exists to copy from.
 	"GET /auto-install/prepared/{id}": {
 		Type: schemaTypeObject,

@@ -79,13 +79,13 @@ type Service interface {
 	ListAccessPam(ctx context.Context) (*ListAccessPamResponse, error)
 	// UpdateAccessPam PUT /config/access/pam
 	// Update the PAM realm configuration
-	UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) (*UpdateAccessPamResponse, error)
+	UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) error
 	// ListAccessPdm GET /config/access/pdm
 	// Read the Proxmox Datacenter Manager authentication server realm configuration
 	ListAccessPdm(ctx context.Context) (*ListAccessPdmResponse, error)
 	// UpdateAccessPdm PUT /config/access/pdm
 	// Update the Proxmox Datacenter Manager authentication server realm configuration
-	UpdateAccessPdm(ctx context.Context, params *UpdateAccessPdmParams) (*UpdateAccessPdmResponse, error)
+	UpdateAccessPdm(ctx context.Context, params *UpdateAccessPdmParams) error
 	// ListAccessTfa GET /config/access/tfa
 	// Directory index.
 	ListAccessTfa(ctx context.Context) error
@@ -1074,58 +1074,34 @@ type UpdateAccessPamParams struct {
 	Digest *string `json:"digest,omitempty"`
 }
 
-// UpdateAccessPamResponse mirrors the shape returned by PUT /config/access/pam.
-// Built-in PAM realm configuration properties.
-type UpdateAccessPamResponse struct {
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Type type of the realm
-	Type string `json:"type"`
-}
-
 // UpdateAccessPam implements Service.UpdateAccessPam. PUT /config/access/pam.
-func (s *service) UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) (*UpdateAccessPamResponse, error) {
+func (s *service) UpdateAccessPam(ctx context.Context, params *UpdateAccessPamParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessPam: ctx must not be nil")
 	}
 	path := "/config/access/pam"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPam: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPam: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPam: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPam: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: %w", err)
+		return fmt.Errorf("config.UpdateAccessPam: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: nil response from client")
+		return fmt.Errorf("config.UpdateAccessPam: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessPamResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPam: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessPdmResponse mirrors the shape returned by GET /config/access/pdm.
@@ -1182,58 +1158,34 @@ type UpdateAccessPdmParams struct {
 	Digest *string `json:"digest,omitempty"`
 }
 
-// UpdateAccessPdmResponse mirrors the shape returned by PUT /config/access/pdm.
-// Built-in Proxmox Datacenter Manager realm configuration properties.
-type UpdateAccessPdmResponse struct {
-	// Comment Comment.
-	Comment *string `json:"comment,omitempty"`
-	// Default True if you want this to be the default realm selected on login.
-	Default *client.PVEBool `json:"default,omitempty"`
-	// Realm Realm name.
-	Realm string `json:"realm"`
-	// Type type of the realm
-	Type string `json:"type"`
-}
-
 // UpdateAccessPdm implements Service.UpdateAccessPdm. PUT /config/access/pdm.
-func (s *service) UpdateAccessPdm(ctx context.Context, params *UpdateAccessPdmParams) (*UpdateAccessPdmResponse, error) {
+func (s *service) UpdateAccessPdm(ctx context.Context, params *UpdateAccessPdmParams) error {
 	if ctx == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPdm: ctx must not be nil")
+		return fmt.Errorf("config.UpdateAccessPdm: ctx must not be nil")
 	}
 	path := "/config/access/pdm"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPdm: marshal params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPdm: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return nil, fmt.Errorf("config.UpdateAccessPdm: decode params: %w", err)
+			return fmt.Errorf("config.UpdateAccessPdm: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PutRawCtx(ctx, path, body)
 	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPdm: %w", err)
+		return fmt.Errorf("config.UpdateAccessPdm: %w", err)
 	}
 	if resp == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPdm: nil response from client")
+		return fmt.Errorf("config.UpdateAccessPdm: nil response from client")
 	}
-	if resp.Data == nil {
-		return nil, fmt.Errorf("config.UpdateAccessPdm: empty data in response (code=%d)", resp.Code)
-	}
-	raw, err := json.Marshal(resp.Data)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPdm: re-marshal data: %w", err)
-	}
-	out := &UpdateAccessPdmResponse{}
-	err = json.Unmarshal(raw, out)
-	if err != nil {
-		return nil, fmt.Errorf("config.UpdateAccessPdm: unmarshal data: %w", err)
-	}
-	return out, nil
+	_ = resp
+	return nil
 }
 
 // ListAccessTfa implements Service.ListAccessTfa. GET /config/access/tfa.
@@ -2194,7 +2146,7 @@ type ListFoldersNotesParams struct {
 }
 
 // ListFoldersNotesResponse is the raw JSON returned by GET /config/folders/notes.
-// Folder notes in Markdown format.
+// Folder notes in Markdown format. UpdateFoldersNotes requires the digest of the current notes, which is the lowercase hex SHA-256 of the decoded text.
 type ListFoldersNotesResponse = json.RawMessage
 
 // ListFoldersNotes implements Service.ListFoldersNotes. GET /config/folders/notes.

@@ -471,19 +471,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessPam", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessPam(ctx, &config.UpdateAccessPamParams{})
+		err := svc.UpdateAccessPam(ctx, &config.UpdateAccessPamParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessPam: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessPam: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/pam")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessPam(nilCtx, &config.UpdateAccessPamParams{}); err == nil {
+		if err := svc.UpdateAccessPam(nilCtx, &config.UpdateAccessPamParams{}); err == nil {
 			t.Errorf("UpdateAccessPam: expected error for nil context, got nil")
 		}
 	})
@@ -509,19 +506,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessPdm", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessPdm(ctx, &config.UpdateAccessPdmParams{})
+		err := svc.UpdateAccessPdm(ctx, &config.UpdateAccessPdmParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessPdm: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessPdm: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/pdm")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessPdm(nilCtx, &config.UpdateAccessPdmParams{}); err == nil {
+		if err := svc.UpdateAccessPdm(nilCtx, &config.UpdateAccessPdmParams{}); err == nil {
 			t.Errorf("UpdateAccessPdm: expected error for nil context, got nil")
 		}
 	})

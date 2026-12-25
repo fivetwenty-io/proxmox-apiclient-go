@@ -28,7 +28,7 @@ type Service interface {
 	ListPbs(ctx context.Context) error
 	// CreateProbeTls POST /pbs/probe-tls
 	// Probe the hosts TLS certificate.  If the certificate is not trusted with the given parameters, returns the certificate information.
-	CreateProbeTls(ctx context.Context, params *CreateProbeTlsParams) error
+	CreateProbeTls(ctx context.Context, params *CreateProbeTlsParams) (*CreateProbeTlsResponse, error)
 	// ListRealms GET /pbs/realms
 	// List available authentication realms of a PBS remote.
 	ListRealms(ctx context.Context, params *ListRealmsParams) (*ListRealmsResponse, error)
@@ -167,34 +167,50 @@ type CreateProbeTlsParams struct {
 	Hostname string `json:"hostname"`
 }
 
+// CreateProbeTlsResponse is the raw JSON returned by POST /pbs/probe-tls.
+// The JSON string "TrustedCertificate" when the certificate is trusted, or an object whose only key, "UntrustedCertificate", holds the certificate information, including its fingerprint.
+type CreateProbeTlsResponse = json.RawMessage
+
 // CreateProbeTls implements Service.CreateProbeTls. POST /pbs/probe-tls.
-func (s *service) CreateProbeTls(ctx context.Context, params *CreateProbeTlsParams) error {
+func (s *service) CreateProbeTls(ctx context.Context, params *CreateProbeTlsParams) (*CreateProbeTlsResponse, error) {
 	if ctx == nil {
-		return fmt.Errorf("pbs.CreateProbeTls: ctx must not be nil")
+		return nil, fmt.Errorf("pbs.CreateProbeTls: ctx must not be nil")
 	}
 	path := "/pbs/probe-tls"
 	var body map[string]interface{}
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("pbs.CreateProbeTls: marshal params: %w", err)
+			return nil, fmt.Errorf("pbs.CreateProbeTls: marshal params: %w", err)
 		}
 		dec := json.NewDecoder(strings.NewReader(string(raw)))
 		dec.UseNumber()
 		err = dec.Decode(&body)
 		if err != nil {
-			return fmt.Errorf("pbs.CreateProbeTls: decode params: %w", err)
+			return nil, fmt.Errorf("pbs.CreateProbeTls: decode params: %w", err)
 		}
 	}
 	resp, err := s.c.PostRawCtx(ctx, path, body)
 	if err != nil {
-		return fmt.Errorf("pbs.CreateProbeTls: %w", err)
+		return nil, fmt.Errorf("pbs.CreateProbeTls: %w", err)
 	}
 	if resp == nil {
-		return fmt.Errorf("pbs.CreateProbeTls: nil response from client")
+		return nil, fmt.Errorf("pbs.CreateProbeTls: nil response from client")
 	}
-	_ = resp
-	return nil
+	if resp.Data == nil {
+		out := CreateProbeTlsResponse{}
+		return &out, nil
+	}
+	raw, err := json.Marshal(resp.Data)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.CreateProbeTls: re-marshal data: %w", err)
+	}
+	out := &CreateProbeTlsResponse{}
+	err = json.Unmarshal(raw, out)
+	if err != nil {
+		return nil, fmt.Errorf("pbs.CreateProbeTls: unmarshal data: %w", err)
+	}
+	return out, nil
 }
 
 // ListRealmsParams is the request payload for ListRealms.

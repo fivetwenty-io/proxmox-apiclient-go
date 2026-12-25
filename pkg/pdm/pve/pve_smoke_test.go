@@ -204,9 +204,12 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 	t.Run("CreateProbeTls", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		err := svc.CreateProbeTls(ctx, &pve.CreateProbeTlsParams{Hostname: "sample-hostname"})
+		resp, err := svc.CreateProbeTls(ctx, &pve.CreateProbeTlsParams{Hostname: "sample-hostname"})
 		if err != nil {
 			t.Fatalf("CreateProbeTls: unexpected error: %v", err)
+		}
+		if resp == nil {
+			t.Fatal("CreateProbeTls: response is nil")
 		}
 
 		got := harness.snapshot()
@@ -214,7 +217,7 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 		assertParamValue(t, got.form, "hostname", "sample-hostname")
 
 		var nilCtx context.Context
-		if err := svc.CreateProbeTls(nilCtx, &pve.CreateProbeTlsParams{Hostname: "sample-hostname"}); err == nil {
+		if _, err := svc.CreateProbeTls(nilCtx, &pve.CreateProbeTlsParams{Hostname: "sample-hostname"}); err == nil {
 			t.Errorf("CreateProbeTls: expected error for nil context, got nil")
 		}
 	})
@@ -2378,7 +2381,7 @@ func TestGenerated_Pve_Methods(t *testing.T) {
 	t.Run("ErrorPath_POST", func(t *testing.T) {
 		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
 
-		err := svc.CreateProbeTls(ctx, &pve.CreateProbeTlsParams{Hostname: "sample-hostname"})
+		_, err := svc.CreateProbeTls(ctx, &pve.CreateProbeTlsParams{Hostname: "sample-hostname"})
 		if err == nil {
 			t.Fatalf("CreateProbeTls: expected error on 500 response, got nil")
 		}

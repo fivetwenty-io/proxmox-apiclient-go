@@ -257,19 +257,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessAd", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessAd(ctx, "sample-realm", &config.UpdateAccessAdParams{})
+		err := svc.UpdateAccessAd(ctx, "sample-realm", &config.UpdateAccessAdParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessAd: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessAd: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/ad/sample-realm")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessAd(nilCtx, "sample-realm", &config.UpdateAccessAdParams{}); err == nil {
+		if err := svc.UpdateAccessAd(nilCtx, "sample-realm", &config.UpdateAccessAdParams{}); err == nil {
 			t.Errorf("UpdateAccessAd: expected error for nil context, got nil")
 		}
 	})
@@ -350,19 +347,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessLdap", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessLdap(ctx, "sample-realm", &config.UpdateAccessLdapParams{})
+		err := svc.UpdateAccessLdap(ctx, "sample-realm", &config.UpdateAccessLdapParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessLdap: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessLdap: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/ldap/sample-realm")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessLdap(nilCtx, "sample-realm", &config.UpdateAccessLdapParams{}); err == nil {
+		if err := svc.UpdateAccessLdap(nilCtx, "sample-realm", &config.UpdateAccessLdapParams{}); err == nil {
 			t.Errorf("UpdateAccessLdap: expected error for nil context, got nil")
 		}
 	})
@@ -442,19 +436,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessOpenid", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessOpenid(ctx, "sample-realm", &config.UpdateAccessOpenidParams{})
+		err := svc.UpdateAccessOpenid(ctx, "sample-realm", &config.UpdateAccessOpenidParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessOpenid: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessOpenid: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/openid/sample-realm")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessOpenid(nilCtx, "sample-realm", &config.UpdateAccessOpenidParams{}); err == nil {
+		if err := svc.UpdateAccessOpenid(nilCtx, "sample-realm", &config.UpdateAccessOpenidParams{}); err == nil {
 			t.Errorf("UpdateAccessOpenid: expected error for nil context, got nil")
 		}
 	})
@@ -480,19 +471,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessPam", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessPam(ctx, &config.UpdateAccessPamParams{})
+		err := svc.UpdateAccessPam(ctx, &config.UpdateAccessPamParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessPam: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessPam: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/pam")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessPam(nilCtx, &config.UpdateAccessPamParams{}); err == nil {
+		if err := svc.UpdateAccessPam(nilCtx, &config.UpdateAccessPamParams{}); err == nil {
 			t.Errorf("UpdateAccessPam: expected error for nil context, got nil")
 		}
 	})
@@ -518,19 +506,16 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("UpdateAccessPbs", func(t *testing.T) {
 		harness.set(http.StatusOK, `{"data":{},"success":1}`)
 
-		resp, err := svc.UpdateAccessPbs(ctx, &config.UpdateAccessPbsParams{})
+		err := svc.UpdateAccessPbs(ctx, &config.UpdateAccessPbsParams{})
 		if err != nil {
 			t.Fatalf("UpdateAccessPbs: unexpected error: %v", err)
-		}
-		if resp == nil {
-			t.Fatal("UpdateAccessPbs: response is nil")
 		}
 
 		got := harness.snapshot()
 		assertRequestLine(t, got, "PUT", "/api2/json/config/access/pbs")
 
 		var nilCtx context.Context
-		if _, err := svc.UpdateAccessPbs(nilCtx, &config.UpdateAccessPbsParams{}); err == nil {
+		if err := svc.UpdateAccessPbs(nilCtx, &config.UpdateAccessPbsParams{}); err == nil {
 			t.Errorf("UpdateAccessPbs: expected error for nil context, got nil")
 		}
 	})
@@ -2843,7 +2828,7 @@ func TestGenerated_Config_Methods(t *testing.T) {
 	t.Run("ErrorPath_PUT", func(t *testing.T) {
 		harness.set(http.StatusInternalServerError, `{"data":null,"success":0,"message":"boom"}`)
 
-		_, err := svc.UpdateAccessAd(ctx, "sample-realm", &config.UpdateAccessAdParams{})
+		err := svc.UpdateAccessAd(ctx, "sample-realm", &config.UpdateAccessAdParams{})
 		if err == nil {
 			t.Fatalf("UpdateAccessAd: expected error on 500 response, got nil")
 		}
