@@ -64,7 +64,7 @@ jobs:
     # The v2 standard default set covers govet and staticcheck; the enable
     # list in .golangci.yml adds the rest. Bump the pin deliberately.
     - name: Run golangci-lint
-      uses: golangci/golangci-lint-action@v9
+      uses: golangci/golangci-lint-action@v10
       with:
         version: v2.16.0
         skip-cache: true
